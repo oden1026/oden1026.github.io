@@ -2,6 +2,14 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.1 (2026-12-21)
+
+- レシピのボタンは、レシピの名前だけにしました。豆の量や温度は、レシピの画面で分かります。
+- 「みんなのレシピ集」のボタンとフォルダの見出しから、件数などの説明を外しました。
+- 長い見出しとボタンの名前を短くしました(例: 「今どこ？」、クイズの「入門」)。クイズの問題数と説明は、ボタンのすぐ後に書いています。
+
+English: Recipe buttons show only the recipe name, and long headings and button names were shortened.
+
 ## 1.4 (2026-12-21)
 
 - 見出しを大きな区切りだけにしました。トップは「レシピ一覧」と「その他の機能」だけです。レシピとフォルダは見出しではなくボタンにしたので、見出しジャンプがレシピに止まりません。
