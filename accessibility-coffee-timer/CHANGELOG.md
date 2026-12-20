@@ -2,6 +2,14 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.3 (2026-12-21)
+
+- クイズの全問題を見直し、ありえない選択肢、形がそろっていない選択肢、不自然な日本語を直しました(約290か所)。
+- 内容の確かさに自信が持てない問題を1問外しました。
+- 10問全問正解のときの音を大きくして、聞こえやすくしました。
+
+English: Reviewed every quiz question and fixed unnatural choices and wording, and made the perfect-score sound louder.
+
 ## 1.4.2 (2026-12-21)
 
 - クイズの画面の説明を、どんなクイズか(4択、全問題数、難易度とジャンルの分け方)だけにしました。
