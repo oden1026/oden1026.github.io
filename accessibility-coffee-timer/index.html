@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<!-- Home-screen shortcut: deliberately NOT a standalone web app. Opening
-     the shared link in Safari works, while a standalone home-screen app
-     can start from a different URL (without the share token) and land on
-     a login screen, and it also gets separate storage from Safari.
-     Declaring "capable: no" asks iOS to keep the shortcut as a Safari
-     bookmark to the exact shared URL that was added. No manifest with a
-     start_url is provided for the same reason: a start_url would replace
-     the token-bearing shared URL. -->
+<!-- Home-screen shortcut. On Muse this asked iOS NOT to make a
+     standalone web app, because a standalone app could start without the
+     share token and land on a login screen. On GitHub Pages there is no
+     token, so that problem is gone; the setting is kept unchanged for now.
+     Since iOS 26 / Safari 26, every site added to the Home Screen opens
+     as a web app by default (the person can switch "Open as Web App" off
+     when adding it), and such an app keeps its own storage, separate from
+     Safari. The in-app help says so, and points to the backup to move
+     data between Safari and the icon. -->
 <meta name="apple-mobile-web-app-capable" content="no">
 <meta name="mobile-web-app-capable" content="no">
 <meta name="apple-mobile-web-app-title" content="Accessibility Coffee Timer">
@@ -409,6 +410,10 @@ dd{margin:2px 0 0 1em}
   .char-stage.is-pouring .stream{opacity:1}
   .char-stage.scene-bloom .drop,.char-stage.scene-pour .drop,.char-stage.scene-wait .drop,.char-stage.scene-drain .drop{opacity:1}
 }
+.digit-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.digit-row p{margin:0;flex:1 1 6.5em;min-width:6.5em}
+.picker-value{font-weight:700}
+#pkPrivateArea[hidden],#pkPublicArea[hidden],#pkOwnNameRow[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -5414,6 +5419,9 @@ function render(focusHeading) {
   else if (view.kind === "folderForm") renderFolderForm();
   else if (view.kind === "settings") renderSettings();
   else if (view.kind === "form") renderForm();
+  else if (view.kind === "newStart") renderNewStart();
+  else if (view.kind === "pickerForm") renderPickerForm();
+  else if (view.kind === "pickerShare") renderPickerShare();
   else if (view.kind === "import") renderImport();
   else if (view.kind === "export") renderExport();
   else if (view.kind === "howto") renderHowto();
@@ -5655,8 +5663,10 @@ function renderList() {
       <button type="button" data-act="titles">わたしの称号</button>
     </div>
     <p>レシピ名を押すとタイマー画面が開きます。編集・複製・書き出し・削除は、その画面の下の「その他の操作」にあります。最初から入っているレシピは複製すると自分用に編集できます。レシピと設定はこのブラウザに保存されます。</p>
-    <h2>ホーム画面のアイコンでログイン画面が出るとき</h2>
-    <p>共有リンクは、Safariで開くためのリンクです。ホーム画面に追加したアイコンから開くとログイン画面になる場合は、そのアイコンを削除して、リンク全体をもう一度Safariのアドレス欄に貼り付けて開き、レシピ一覧が出ることを確認してから、共有ボタンで「ホーム画面に追加」をやり直してください。リンクの後ろの長い部分が切れると、ログイン画面になります。</p>`;
+    <h2>Muse版から移ってきた人へ</h2>
+    <p>このアプリは、新しいアドレス https://oden1026.github.io/accessibility-coffee-timer/ に引っ越しました。Muse版のアイコンをホーム画面に置いている人は、新しいアドレスをSafariで開き、共有ボタンの「ホーム画面に追加」で、アイコンを追加し直してください。古いアイコンは削除してかまいません。</p>
+    <p>Muse版で作ったレシピ、記録、称号の杯数は、自動では移りません。Muse版の「設定」の下のほうにある「記録のバックアップ」で「バックアップを作る」を押してテキストをコピーし、こちらの「設定」の「バックアップから戻す」に貼り付けると引き継げます。</p>
+    <p>※iPhone（iOS 26以降）では、ホーム画面に追加したアイコンは、初めの設定ではSafariとは別のアプリのように開き、保存データもSafariとは別になります。いつもホーム画面のアイコンから使う人は、アイコンから開いた画面でバックアップを戻してください。</p>`;
 }
 // みんなのレシピ集: every person's folder in one place, with each
 // folder's recipes listed under its heading, plus the recipes in
@@ -7738,7 +7748,7 @@ function renderHowto() {
     <p>※始める前に、タイマー画面の「準備」の見出しの中に「音の流れを聞いてみる」があります。このレシピの合図と声を、静かな時間を省いて短く通して聞けます。もう一度押すと止まります。</p>
 
     <h2>記録を残す</h2>
-    <p>※記録や自分のレシピは、この端末のSafariの中に保存されます。設定の最後の「記録のバックアップ」で、1つのテキストにして残せます。Safariのデータを消したときや、iPhoneを買い替えたときに「バックアップから戻す」で戻せます。</p>
+    <p>※記録や自分のレシピは、この端末のブラウザの中に保存されます。iPhoneでは、Safariとホーム画面のアイコンで保存場所が別々です。設定の最後の「記録のバックアップ」で、1つのテキストにして残せます。Safariのデータを消したときや、iPhoneを買い替えたときに「バックアップから戻す」で戻せます。</p>
     <p>淹れ終わると、記録を残せます。味の総評は10点満点、香り、甘み、酸味、苦み、コクは5点満点で、どれも入れなくてもかまいません。</p>
     <p>※「テイスト簡易メモ」のスタンプは${TASTE_STAMP_GROUPS.map((group) => group.label).join("、")}の${TASTE_STAMPS.length}種類です。いくつでも選べ、もう一度押すと外れます。</p>
     <p>※コーヒーのレシピでは「次回に向けて、いちばん気になったこと」を1つ選べます。酸っぱい、苦い、薄い、濃い、香り、落ち切りの早さなどから選ぶと、次に変えるとよいことを1つだけ「次回の調整ヒント」として出します。よく言われる目安なので、豆や好みで合わないこともあります。</p>
@@ -7747,13 +7757,13 @@ function renderHowto() {
 
     <h2>レシピを増やす</h2>
     <ul>
-      <li>新しいレシピ: トップの「レシピ」の中にあります。名前、豆の量、お湯の温度、手順（時刻と注ぐ量）などを入れて「保存する」を押します。</li>
+      <li>新しいレシピ: トップの「レシピ」の中にあります。まずコーヒー、ティー、ラテ、フード、お菓子からジャンルを選びます。グラムや温度は1桁ずつ、時刻は分と秒をピッカーで選べます。iPhoneでは、キーボードの上の「次へ」で順に進めます。最後に「自分だけ」か「みんなに公開」を選んで「保存する」を押します。公開を選ぶと、共有用の文章をコピーできます。数字を文字で打ち込む今までの画面も、ジャンルを選ぶ画面から開けます。</li>
       <li>テキストから読み込む: 人から受け取ったレシピの文章を貼り付けて読み込みます。時刻は「150」「2:30」「2分30秒」のどれでも書けます。</li>
       <li>複製と書き出し: タイマー画面の「その他の操作」にあります。最初から入っているレシピは編集できないので、複製してから自分用に直します。自分で作ったレシピは、ここから編集と削除もできます。</li>
       <li>みんなのレシピ集: 人ごとのフォルダにレシピをまとめる場所です。フォルダを開かなくても、レシピ名から直接タイマー画面へ進めます。</li>
       <li>表示する種類: トップのピッカーで、コーヒー、ティー、ラテ、フード、お菓子のどれかに絞れます。</li>
     </ul>
-    <p>※レシピと設定は、このブラウザの中に保存されます。別の端末へ移すときは、書き出しと読み込みを使ってください。</p>
+    <p>※レシピと設定は、このブラウザの中に保存されます。別の端末やブラウザへまとめて移すときは、設定の「記録のバックアップ」を使ってください。レシピを1件だけ人に渡すときは、書き出しと読み込みが便利です。</p>
 
     <h2>設定</h2>
     <p>トップの「その他の機能」の最初にある「設定」から開きます。選んだその場で保存されます。</p>
@@ -7803,7 +7813,7 @@ function renderHowto() {
       <li>保存: 称号はこのブラウザの中に保存され、記録のバックアップにも入ります。</li>
       <li>リセットと戻し方: 設定の一番下の「称号のリセットと戻し方」で、0杯からやり直したり、控えておいた杯数に戻したりできます。リセットはワンタップではできず、確認のチェックと、最後の「はい、リセットします」が必要です。</li>
     </ul>
-    <p>※Safariのデータを消したとき、別の端末やブラウザに移ったとき、Safariでしばらく開かなかったときなどに、称号が消えることがあります。ホーム画面のアイコンから開き、ときどきバックアップを作っておくと安心です。消えてしまったときは、バックアップから戻すか、杯数を入れて戻してください。</p>
+    <p>※Safariのデータを消したとき、別の端末やブラウザに移ったとき、Safariでしばらく開かなかったときなどに、称号が消えることがあります。ホーム画面のアイコンから開き、ときどきバックアップを作っておくと安心です。iPhoneでは、Safariとホーム画面のアイコンで称号も別々に数えるので、どちらか一方で使い続けてください。消えてしまったときは、バックアップから戻すか、杯数を入れて戻してください。</p>
 
     <h2>ショートカットから開く</h2>
     <ul>
@@ -7815,7 +7825,7 @@ function renderHowto() {
       <li>声が出ない: 出力モードが「テキストのみ」、または使い方のモードが「声なし」になっていないか確かめます。iPhoneの音量と消音モードも確かめてください。</li>
       <li>10秒ごとの合図が鳴らない: 設定の「10秒ごとの合図」が「音」か「音と振動」になっているか確かめます。</li>
       <li>指示が少し遅れて聞こえる: 合図と重ならないよう、わざと1秒ほど遅らせています。</li>
-      <li>ホーム画面のアイコンからログイン画面が出る: 共有リンク全体をSafariのアドレス欄に貼り付けて開き直してください。詳しくは、レシピ一覧の下の説明にあります。</li>
+      <li>ホーム画面のアイコンから古いMuse版が開く、またはログイン画面が出る: 新しいアドレスをSafariで開いて、ホーム画面に追加し直してください。詳しくは、レシピ一覧の下の「Muse版から移ってきた人へ」にあります。</li>
     </ul>
 
     <h2>すぐに開く</h2>
@@ -10405,6 +10415,345 @@ function collectStepRows() {
   });
 }
 
+
+/* ---------- picker recipe form (new recipes, 2026-12-21) ---------- */
+// 「新しいレシピ」 first asks for the genre, then opens a form for that
+// genre made almost entirely of pickers (select elements): one picker
+// per digit for grams and degrees, and minute / second pickers for
+// times. On iPhone the bar above the keyboard (前へ / 次へ / 完了)
+// then walks through every field in order without typing a number.
+// The typed form (renderForm) stays available from the genre screen.
+// Only new recipes use this form; editing keeps the typed form.
+const PICKER_EVERYONE_FOLDER = "誰でも";
+const PICKER_GENRE_NOTE = {
+  coffee: "豆の量は0.5グラム刻み、時刻は5秒刻みで選べます。",
+  tea: "茶葉の量は1グラム刻み、時刻は5秒刻みで選べます。茶葉を取り出す時刻は、最後の項目で選びます。",
+  latte: "豆の量は0.5グラム刻み、時刻は5秒刻みで選べます。ミルクの量や温め方はメモに書いてください。",
+  food: "温度はオーブンの温度です。時刻は5秒刻みで、180分まで選べます。材料はメモに書いてください。",
+  sweets: "温度はオーブンの温度です。時刻は5秒刻みで、180分まで選べます。材料はメモに書いてください。",
+};
+function pickerSpec(category) {
+  const drink = isDrinkCategory(category);
+  return {
+    drink,
+    amountHalf: category === "coffee" || category === "latte",
+    tempPlaces: drink ? [10, 1] : [100, 10, 1],
+    maxMinutes: drink ? 59 : 180,
+  };
+}
+function placeName(place) {
+  return place === 0.1 ? "小数の位" : `${place}の位`;
+}
+// One picker per digit, side by side. value null shows all zeros.
+// The current total is written under the pickers (not live: VoiceOver
+// already reads each picker's new digit) so it can be checked anytime.
+function digitPickerHtml(idBase, label, unit, places, half, value, note) {
+  const v = value == null ? 0 : value;
+  const whole = Math.floor(v + 1e-9);
+  const top = places[0];
+  const parts = places.map((place) => {
+    let d = Math.floor(whole / place);
+    d = place === top ? Math.min(d, 9) : d % 10;
+    const opts = Array.from({ length: 10 }, (_, n) =>
+      `<option value="${n}"${n === d ? " selected" : ""}>${n}</option>`).join("");
+    return `<p><label for="${idBase}_${place}">${label} ${placeName(place)}</label>
+      <select id="${idBase}_${place}" data-picker="${idBase}" data-unit="${unit}">${opts}</select></p>`;
+  });
+  if (half) {
+    const h = v - whole >= 0.5 ? 5 : 0;
+    parts.push(`<p><label for="${idBase}_half">${label} 小数の位</label>
+      <select id="${idBase}_half" data-picker="${idBase}" data-unit="${unit}">
+        <option value="0"${h === 0 ? " selected" : ""}>0</option>
+        <option value="5"${h === 5 ? " selected" : ""}>5</option>
+      </select></p>`);
+  }
+  return `<fieldset>
+      <legend>${label}（${unit}）</legend>
+      ${note ? `<p>${note}</p>` : ""}
+      <div class="digit-row">${parts.join("")}</div>
+      <p class="picker-value" id="${idBase}_value">${pickerValueText(readDigitPickerFrom(places, half, value), unit)}</p>
+    </fieldset>`;
+}
+function readDigitPickerFrom(places, half, value) {
+  if (value == null) return 0;
+  const whole = Math.floor(value + 1e-9);
+  let total = 0;
+  places.forEach((place, i) => {
+    let d = Math.floor(whole / place);
+    d = i === 0 ? Math.min(d, 9) : d % 10;
+    total += d * place;
+  });
+  if (half && value - whole >= 0.5) total += 0.5;
+  return total;
+}
+// Reads every digit picker of one field back into a number.
+function readDigitPicker(idBase) {
+  let total = 0;
+  let found = false;
+  document.querySelectorAll(`[data-picker="${idBase}"]`).forEach((sel) => {
+    found = true;
+    if (sel.id.endsWith("_half")) total += Number(sel.value) === 5 ? 0.5 : 0;
+    else total += Number(sel.value) * Number(sel.id.slice(idBase.length + 1));
+  });
+  return found ? Math.round(total * 10) / 10 : null;
+}
+function pickerValueText(total, unit) {
+  if (unit === "時刻") return `今の値: ${clock(total)}`;
+  return total > 0 ? `今の値: ${fmtNum(total)}${unit}` : "今の値: 0（空欄として保存します）";
+}
+// Minute and second pickers (seconds in 5-second steps).
+function timePickerHtml(idBase, label, seconds, maxMinutes, note) {
+  const s = seconds == null ? 0 : Math.max(0, Math.round(seconds));
+  const m = Math.min(Math.floor(s / 60), maxMinutes);
+  const sec = Math.min(55, Math.round((s % 60) / 5) * 5);
+  const minuteOpts = Array.from({ length: maxMinutes + 1 }, (_, n) =>
+    `<option value="${n}"${n === m ? " selected" : ""}>${n}分</option>`).join("");
+  const secondOpts = Array.from({ length: 12 }, (_, n) =>
+    `<option value="${n * 5}"${n * 5 === sec ? " selected" : ""}>${n * 5}秒</option>`).join("");
+  return `<fieldset>
+      <legend>${label}</legend>
+      ${note ? `<p>${note}</p>` : ""}
+      <div class="digit-row">
+        <p><label for="${idBase}_m">${label} 分</label>
+        <select id="${idBase}_m" data-timepicker="${idBase}">${minuteOpts}</select></p>
+        <p><label for="${idBase}_s">${label} 秒</label>
+        <select id="${idBase}_s" data-timepicker="${idBase}">${secondOpts}</select></p>
+      </div>
+      <p class="picker-value" id="${idBase}_value">今の値: 開始から${clock(m * 60 + sec)}</p>
+    </fieldset>`;
+}
+function readTimePicker(idBase) {
+  const m = document.getElementById(`${idBase}_m`);
+  const s = document.getElementById(`${idBase}_s`);
+  if (!m || !s) return null;
+  return Number(m.value) * 60 + Number(s.value);
+}
+// Keeps the 今の値 line under a picker group in step with its pickers.
+function updatePickerValue(target) {
+  if (target.dataset.picker) {
+    const idBase = target.dataset.picker;
+    const out = document.getElementById(`${idBase}_value`);
+    if (out) out.textContent = pickerValueText(readDigitPicker(idBase), target.dataset.unit);
+    return true;
+  }
+  if (target.dataset.timepicker) {
+    const idBase = target.dataset.timepicker;
+    const out = document.getElementById(`${idBase}_value`);
+    if (out) out.textContent = `今の値: 開始から${clock(readTimePicker(idBase))}`;
+    return true;
+  }
+  return false;
+}
+
+// Step 1: choose the genre (or the typed form).
+function renderNewStart() {
+  const genres = Object.entries(RECIPE_CATEGORY_LABEL).map(([value, label]) =>
+    `<button type="button" data-act="pickGenre" data-genre="${value}">${label}</button>`).join("");
+  const folder = view.folderId != null ? folderById(view.folderId) : null;
+  app.innerHTML = `
+    <h1 tabindex="-1">新しいレシピ</h1>
+    ${noticeHtml()}
+    <p>まず、ジャンルを選んでください。ジャンルに合った入力画面が開きます。数字は、ピッカーで1桁ずつ選べます。${folder ? `保存先は、はじめは「${esc(folder.name)}」フォルダになっています。` : ""}</p>
+    <h2>ジャンルを選ぶ</h2>
+    <div class="quick-menu">${genres}</div>
+    <h2>文字で入力する</h2>
+    <p>今までどおり、数字を文字で打ち込む画面も使えます。</p>
+    <div class="row">
+      <button type="button" data-act="newTyped">文字で入力する画面を開く</button>
+      <button type="button" data-act="back">戻る</button>
+    </div>`;
+}
+
+// Step 2: the genre's picker form.
+let pickerSteps = [];
+function renderPickerForm() {
+  const category = RECIPE_CATEGORY_LABEL[view.category] ? view.category : "coffee";
+  const spec = pickerSpec(category);
+  if (!view.formLoaded) {
+    pickerSteps = [spec.drink
+      ? { atSeconds: 0, pourGrams: 40, instruction: "", pourEndSeconds: null }
+      : { atSeconds: 0, pourGrams: null, instruction: "", pourEndSeconds: null }];
+    view.formLoaded = true;
+  }
+  const label = RECIPE_CATEGORY_LABEL[category];
+  const amountName = category === "tea" ? "茶葉の量" : spec.drink ? "豆の量" : "材料の目安";
+  const tempName = spec.drink ? "湯温" : "オーブン温度";
+  const totalName = spec.drink ? "湯の総量" : "出来上がり量";
+  const finishName = category === "tea" ? "茶葉を取り出す時刻"
+    : category === "coffee" ? "落ち切る時刻"
+    : spec.drink ? "完成の時刻" : "焼き上がりの時刻";
+  app.innerHTML = `
+    <h1 tabindex="-1">新しい${label}レシピ</h1>
+    ${noticeHtml()}
+    <p>${PICKER_GENRE_NOTE[category]}数字の項目は、全部0のままにすると空欄として保存します。</p>
+    <form id="pickerForm">
+      <h2>レシピの内容</h2>
+      <p><label for="pkName">レシピ名</label><input id="pkName" name="name" type="text" maxlength="100" required></p>
+      ${digitPickerHtml("pkAmount", amountName, "グラム", [100, 10, 1], spec.amountHalf, null)}
+      ${digitPickerHtml("pkTemp", tempName, "度", spec.tempPlaces, false, null)}
+      ${digitPickerHtml("pkTotal", totalName, "グラム", [1000, 100, 10, 1], false, null)}
+      <p><label for="pkNote">${noteLabel(category)}（任意）</label><input id="pkNote" name="grindNote" type="text"></p>
+      <p><label for="pkMemo">メモ（任意）</label><textarea id="pkMemo" name="memo" rows="4"></textarea></p>
+      <h2>手順</h2>
+      <p>時刻ごとに指示を読み上げます。${spec.drink ? "注ぐ量を全部0にすると、注がない手順になります。その場合は指示文を入れてください。" : "指示文を入れてください。"}</p>
+      <div id="pickerStepRows"></div>
+      <p><button type="button" data-act="pickerAddStep">手順を追加</button></p>
+      <h2>仕上げ</h2>
+      ${timePickerHtml("pkFinish", `${finishName}（任意）`, null, spec.maxMinutes, "0分0秒のままなら、設定しません。")}
+      <h2>保存のしかた</h2>
+      <p><label for="pkShare">だれと使うか</label>
+      <select id="pkShare" name="share">
+        <option value="private" selected>自分だけ</option>
+        <option value="public">みんなに公開</option>
+      </select></p>
+      <div id="pkPrivateArea">
+        ${folderSelectHtml(view.folderId != null && folderById(view.folderId) ? view.folderId : null, "pkFolder")}
+      </div>
+      <div id="pkPublicArea" hidden>
+        <p><label for="pkPublicWhere">公開するときのフォルダ</label>
+        <select id="pkPublicWhere" name="publicWhere">
+          <option value="own" selected>自分のフォルダを作って入れる</option>
+          <option value="everyone">誰でもフォルダに入れる</option>
+        </select></p>
+        <p id="pkOwnNameRow"><label for="pkOwnName">自分のフォルダの名前（人の名前など）</label>
+        <input id="pkOwnName" name="ownFolderName" type="text" maxlength="50"></p>
+        <p>今は、保存したあとに共有用の文章を表示します。「コピーする」でコピーして、メッセージなどで送ってください。受け取った人は「テキストから読み込む」で取り込めます。</p>
+      </div>
+      <div class="row">
+        <button type="submit" class="primary">保存する</button>
+        <button type="button" data-act="back">保存せずに戻る</button>
+      </div>
+    </form>`;
+  renderPickerStepRows();
+  document.getElementById("pickerForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    submitPickerForm(category);
+  });
+}
+function renderPickerStepRows() {
+  const wrap = document.getElementById("pickerStepRows");
+  if (!wrap) return;
+  const category = RECIPE_CATEGORY_LABEL[view.category] ? view.category : "coffee";
+  const spec = pickerSpec(category);
+  wrap.innerHTML = pickerSteps.map((s, i) => `
+    <fieldset>
+      <legend>手順${i + 1}</legend>
+      ${timePickerHtml(`pkAt${i}`, `手順${i + 1}の時刻`, s.atSeconds, spec.maxMinutes)}
+      ${spec.drink ? digitPickerHtml(`pkPour${i}`, `手順${i + 1}の注ぐ量`, "グラム", [100, 10, 1], false, s.pourGrams) : ""}
+      <p><label for="pkIns${i}">手順${i + 1}の指示文（${spec.drink ? "任意" : "必ず入れる"}）</label>
+      <input id="pkIns${i}" data-pstep="${i}" type="text" value="${esc(s.instruction)}"></p>
+      ${spec.drink ? timePickerHtml(`pkEnd${i}`, `手順${i + 1}の注ぎ終わる時刻（任意）`, s.pourEndSeconds, spec.maxMinutes, "0分0秒のままなら、設定しません。") : ""}
+      <p><button type="button" data-act="pickerRemoveStep" data-index="${i}">手順${i + 1}を削除</button></p>
+    </fieldset>`).join("");
+}
+function collectPickerSteps() {
+  pickerSteps = pickerSteps.map((s, i) => {
+    const at = readTimePicker(`pkAt${i}`);
+    const pour = readDigitPicker(`pkPour${i}`);
+    const end = readTimePicker(`pkEnd${i}`);
+    const ins = document.getElementById(`pkIns${i}`);
+    return {
+      atSeconds: at == null ? s.atSeconds : at,
+      pourGrams: pour == null ? s.pourGrams : (pour > 0 ? pour : null),
+      instruction: ins ? ins.value : s.instruction,
+      pourEndSeconds: end == null ? s.pourEndSeconds : (end > 0 ? end : null),
+    };
+  });
+}
+function togglePickerShareAreas() {
+  const share = document.getElementById("pkShare");
+  if (!share) return;
+  const pub = share.value === "public";
+  const priv = document.getElementById("pkPrivateArea");
+  const pubArea = document.getElementById("pkPublicArea");
+  if (priv) priv.hidden = pub;
+  if (pubArea) pubArea.hidden = !pub;
+  const where = document.getElementById("pkPublicWhere");
+  const ownRow = document.getElementById("pkOwnNameRow");
+  if (ownRow && where) ownRow.hidden = where.value !== "own";
+}
+function submitPickerForm(category) {
+  collectPickerSteps();
+  const name = String(document.getElementById("pkName").value || "").trim();
+  const orNull = (n) => (n == null || n <= 0 ? null : n);
+  const draft = {
+    name,
+    category,
+    beanGrams: orNull(readDigitPicker("pkAmount")),
+    waterTempC: orNull(readDigitPicker("pkTemp")),
+    totalWaterGrams: orNull(readDigitPicker("pkTotal")),
+    grindNote: String(document.getElementById("pkNote").value || ""),
+    memo: String(document.getElementById("pkMemo").value || ""),
+    drainSeconds: orNull(readTimePicker("pkFinish")),
+    steps: pickerSteps.map((s) => Object.assign({}, s)),
+  };
+  const errors = validateRecipeDraft(draft);
+  const isPublic = document.getElementById("pkShare").value === "public";
+  let folderName = null;
+  if (isPublic) {
+    if (document.getElementById("pkPublicWhere").value === "everyone") {
+      folderName = PICKER_EVERYONE_FOLDER;
+    } else {
+      folderName = String(document.getElementById("pkOwnName").value || "").trim();
+      if (!folderName) errors.push("自分のフォルダの名前を入れてください。");
+      else if (folderName.length > 50) errors.push("フォルダ名が50文字を超えています。短くしてください。");
+      else if (folderName === "フォルダなし") errors.push("「フォルダなし」という名前は使えません。別の名前にしてください。");
+    }
+  }
+  if (errors.length) { showNotice(errors.join(" ")); return; }
+  let folderId = null;
+  if (isPublic) {
+    // An existing folder with the same name is reused, not doubled.
+    folderId = ensureFolder(folderName).id;
+  } else {
+    const v = document.getElementById("pkFolder").value;
+    folderId = v === "" ? null : (folderById(Number(v)) ? Number(v) : null);
+  }
+  const recipe = withCumulative({
+    id: nextId(recipes),
+    category,
+    folderId,
+    name,
+    beanGrams: draft.beanGrams,
+    waterTempC: draft.waterTempC,
+    totalWaterGrams: draft.totalWaterGrams,
+    grindNote: draft.grindNote,
+    memo: draft.memo,
+    drainSeconds: draft.drainSeconds,
+    steps: draft.steps.map((s, i) => ({ id: i + 1, atSeconds: s.atSeconds, instruction: s.instruction, pourGrams: s.pourGrams, pourEndSeconds: s.pourEndSeconds })),
+  });
+  recipes.push(recipe);
+  saveRecipes();
+  if (recipeFilter !== "all" && recipeFilter !== recipe.category) recipeFilter = recipe.category;
+  const savedFolder = folderById(recipe.folderId);
+  notice = savedFolder
+    ? `「${name}」を「${savedFolder.name}」フォルダに保存しました。`
+    : `「${name}」を保存しました。`;
+  if (isPublic) {
+    view = { kind: "pickerShare", recipeId: recipe.id };
+  } else {
+    view = savedFolder ? { kind: "folder", folderId: savedFolder.id } : { kind: "collection" };
+  }
+  render(true);
+}
+// Step 3 (public only): the share text, ready to copy.
+function renderPickerShare() {
+  const r = recipes.find((x) => x.id === view.recipeId);
+  if (!r) { view = { kind: "list" }; renderList(); return; }
+  const folder = folderById(recipeFolderId(r));
+  app.innerHTML = `
+    <h1 tabindex="-1">「${esc(r.name)}」を共有する</h1>
+    ${noticeHtml()}
+    <p>下の文章をコピーして、メッセージなどで送ってください。受け取った人は、トップ画面の「テキストから読み込む」に貼り付けると、同じレシピを使えます。</p>
+    <p><label for="pickerShareText">共有用の文章</label>
+    <textarea id="pickerShareText" rows="12" readonly>${esc(recipeToText(r))}</textarea></p>
+    <div class="row">
+      <button type="button" class="primary" data-act="copyPickerShare">コピーする</button>
+      ${folder ? `<button type="button" data-act="openFolder" data-id="${folder.id}">「${esc(folder.name)}」フォルダを開く</button>` : ""}
+      <button type="button" data-act="brew" data-id="${r.id}">このレシピのタイマーを開く</button>
+    </div>`;
+}
+
 /* ---------- import / export ---------- */
 const IMPORT_EXAMPLE = [
   "レシピ名: 朝のコーヒー",
@@ -11150,10 +11499,10 @@ function renderTitleReset() {
     <p>称号と杯数は、このブラウザの中だけに保存されます。次のような場合に消えることがあります。</p>
     <ul>
       <li>Safariの「履歴とWebサイトデータを消去」などで、サイトのデータを消したとき。</li>
-      <li>別のブラウザや別の端末で開いたとき。称号はブラウザごとに別々です。プライベートブラウズでは、閉じると消えます。</li>
-      <li>Safariを使っている日のうち、7日ほどこのページを開かなかったとき。Safariが保存データを消すことがあります。ホーム画面に追加したアイコンから開いている場合は、対象外とされています。</li>
+      <li>別のブラウザや別の端末で開いたとき。称号はブラウザごとに別々です。iPhoneでは、Safariとホーム画面のアイコンでも別々です。プライベートブラウズでは、閉じると消えます。</li>
+      <li>Safariを使っている日のうち、7日ほどこのページを開かなかったとき。Safariが保存データを消すことがあります。ホーム画面に追加したアイコンから、アプリとして開いている場合は、対象外とされています。</li>
       <li>端末の空き容量がとても少ないとき。ブラウザがデータを消すことがあります。</li>
-      <li>共有リンクのアドレスが変わったとき。前のアドレスのデータは読めません。</li>
+      <li>アプリのアドレスが変わったとき（Muse版から今のアドレスに移ったときなど）。前のアドレスのデータは読めないので、バックアップで移してください。</li>
     </ul>
     <p>※iPhoneの再起動や、同じアドレスのままアプリが新しくなったときは消えません。</p>
     <p>※対策は次の3つです。ホーム画面のアイコンから開く。設定の「記録のバックアップ」をときどき作る。杯数を控えておいて、消えたら「杯数を入れて戻す」で戻す。</p>
@@ -12835,8 +13184,46 @@ app.addEventListener("click", (ev) => {
       : { kind: "list" };
   switch (act) {
     case "collection": notice = ""; view = { kind: "collection" }; render(true); break;
-    case "new": notice = ""; view = { kind: "form", recipeId: null, returnTo }; render(true); break;
-    case "newInFolder": notice = ""; view = { kind: "form", recipeId: null, folderId: id, returnTo }; render(true); break;
+    case "new": notice = ""; view = { kind: "newStart", returnTo }; render(true); break;
+    case "newInFolder": notice = ""; view = { kind: "newStart", folderId: id, returnTo }; render(true); break;
+    case "pickGenre": {
+      const genre = RECIPE_CATEGORY_LABEL[btn.dataset.genre] ? btn.dataset.genre : "coffee";
+      notice = "";
+      view = { kind: "pickerForm", category: genre, folderId: view.folderId, returnTo: view, formLoaded: false };
+      render(true);
+      break;
+    }
+    case "newTyped": notice = ""; view = { kind: "form", recipeId: null, folderId: view.folderId, returnTo: view }; render(true); break;
+    case "pickerAddStep": {
+      collectPickerSteps();
+      const last = pickerSteps[pickerSteps.length - 1];
+      pickerSteps.push({ atSeconds: last ? last.atSeconds + 30 : 0, pourGrams: null, instruction: "", pourEndSeconds: null });
+      renderPickerStepRows();
+      const added = document.getElementById(`pkAt${pickerSteps.length - 1}_m`);
+      if (added) added.focus();
+      break;
+    }
+    case "pickerRemoveStep": {
+      collectPickerSteps();
+      const removedIndex = Number(btn.dataset.index);
+      pickerSteps.splice(removedIndex, 1);
+      renderPickerStepRows();
+      const nextField = document.getElementById(`pkAt${Math.min(removedIndex, pickerSteps.length - 1)}_m`);
+      const addBtn = app.querySelector('[data-act="pickerAddStep"]');
+      if (nextField) nextField.focus();
+      else if (addBtn) addBtn.focus();
+      break;
+    }
+    case "copyPickerShare": {
+      const ta = document.getElementById("pickerShareText");
+      if (!ta) break;
+      ta.select();
+      const done = () => { btn.textContent = "コピーしました"; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(done).catch(() => { document.execCommand("copy"); done(); });
+      } else { document.execCommand("copy"); done(); }
+      break;
+    }
     case "edit": {
       if (brew && (brew.starting || brew.status === "running" || brew.status === "paused")) {
         showNotice("タイマーが動いている間は編集できません。終わってから、またはやめてからどうぞ。");
@@ -13066,7 +13453,6 @@ app.addEventListener("click", (ev) => {
       else if (addBtn) addBtn.focus();
       break;
     }
-    case "copyExport":
     case "backupMake": {
       const area = document.getElementById("backupArea");
       if (!area) break;
@@ -13145,6 +13531,7 @@ app.addEventListener("click", (ev) => {
       render(true);
       break;
     }
+    case "copyExport":
     case "copyShare": {
       const ta = document.getElementById(act === "copyShare" ? "shareCardText" : "exportText");
       if (!ta) break;
@@ -13216,7 +13603,7 @@ app.addEventListener("click", (ev) => {
       const text = full || suffix;
       const done = (copied) => showNotice(full
         ? `このレシピを直接開くリンクを${copied ? "コピーしました" : "作りました"}。iPhoneのショートカットの「URLを開く」に貼り付けると、Siriやホーム画面からこのレシピの画面を開けます。開いたら「開始」を押してください。${copied ? "" : "リンク: " + full}`
-        : `共有リンクの最後に、このレシピを表す文字（「#recipe=${r.id}」で始まる部分）を付けると、このレシピの画面が直接開きます。${copied ? "その部分をコピーしました。" : `付ける文字: ${suffix}`}iPhoneのショートカットの「URLを開く」に、付け足したリンクを貼り付けて使います。`);
+        : `このアプリのアドレスの最後に、このレシピを表す文字（「#recipe=${r.id}」で始まる部分）を付けると、このレシピの画面が直接開きます。${copied ? "その部分をコピーしました。" : `付ける文字: ${suffix}`}iPhoneのショートカットの「URLを開く」に、付け足したリンクを貼り付けて使います。`);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
       } else done(false);
@@ -13445,6 +13832,11 @@ app.addEventListener("click", (ev) => {
 // screen is showing (top, みんなのレシピ集, or a folder) and puts
 // focus back on the picker so VoiceOver stays where the reader was.
 app.addEventListener("change", (ev) => {
+  if (ev.target && updatePickerValue(ev.target)) return;
+  if (ev.target && (ev.target.id === "pkShare" || ev.target.id === "pkPublicWhere")) {
+    togglePickerShareAreas();
+    return;
+  }
   if (!ev.target || ev.target.id !== "recipeFilterSelect") return;
   if (RECIPE_FILTER_LABEL[ev.target.value]) recipeFilter = ev.target.value;
   confirmDeleteId = null;
