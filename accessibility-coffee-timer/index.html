@@ -1944,6 +1944,39 @@ function playDrainSound() {
 // celebration sounds are reserved for a perfect 10/10 result and
 // come in several patterns, picked at random each time (see
 // playQuizPerfectSound).
+// iPhone Safari lets Web Audio tones be heard reliably only while a
+// real media element is playing (the timer does the same with its
+// near-silent loop). The quiz starts the same silent loop on a tap
+// and stops it when the quiz screen is left. With "鳴らさない" in the
+// settings, the quiz makes no sound at all.
+let quizSilentAudio = null;
+function quizSoundOn() {
+    return settings.quizSound !== "off";
+}
+function startQuizAudio() {
+    if (!quizSoundOn())
+        return null;
+    const ctx = ensureAudio();
+    try {
+        if (!quizSilentAudio) {
+            quizSilentAudio = new Audio(getSilentWavUrl());
+            quizSilentAudio.loop = true;
+        }
+        if (quizSilentAudio.paused) {
+            const p = quizSilentAudio.play();
+            if (p && p.catch) p.catch(() => {});
+        }
+    }
+    catch {
+        // No media element; Web Audio alone is still tried.
+    }
+    return ctx;
+}
+function stopQuizAudio() {
+    if (quizSilentAudio && !quizSilentAudio.paused) {
+        try { quizSilentAudio.pause(); } catch { /* ignore */ }
+    }
+}
 function playQuizPinpon() {
     beep(1568, 0, 0.14, 0.26, "sine");
     beep(1318, 0.16, 0.55, 0.3, "sine");
@@ -1968,13 +2001,17 @@ function playQuizFanfare(tier, delaySec) {
     }
 }
 function playQuizCorrectSound() {
-    ensureAudio();
+    if (!startQuizAudio()) return;
     playQuizPinpon();
+}
+function playQuizMissSound() {
+    if (!startQuizAudio()) return;
+    playQuizWrongSound();
 }
 // The cute angry bear's sound for a 0-3 result: short pun-pun
 // squeaks over soft thumps, cross but never harsh.
 function playQuizBearSound() {
-    ensureAudio();
+    if (!startQuizAudio()) return;
     [[0, 880], [0.18, 740], [0.36, 880], [0.54, 660]].forEach(([at, freq]) =>
         beep(freq, at, 0.15, 0.2, "triangle"));
     [0.09, 0.45, 0.72].forEach((at) => beep(180, at, 0.16, 0.22, "sine"));
@@ -1987,7 +2024,7 @@ function playQuizBearSound() {
 // bass. Each pattern has its own message and illustration tempo
 // on the result screen (QUIZ_PERFECT_PATTERNS).
 function playQuizPerfectSound(pattern) {
-    ensureAudio();
+    if (!startQuizAudio()) return;
     if (pattern === 1) {
         [1568, 2093, 2637, 2093, 1568, 2093, 2637, 3136].forEach((freq, i) =>
             beep(freq, i * 0.14, 0.5, 0.26, "sine"));
@@ -3478,6 +3515,7 @@ function loadSettings() {
                 tickAtVoice: parsed.tickAtVoice === true,
                 voiceVolume: VOLUME_LEVELS[parsed.voiceVolume] ? parsed.voiceVolume : "normal",
                 signalVolume: VOLUME_LEVELS[parsed.signalVolume] ? parsed.signalVolume : "normal",
+                quizSound: parsed.quizSound === "off" ? "off" : "on",
                 tickTimbre: TICK_TIMBRES[parsed.tickTimbre] ? parsed.tickTimbre : "standard",
                 commentMode,
                 commentFrequency: parsed.commentFrequency === "frequent" ||
@@ -3534,6 +3572,7 @@ function loadSettings() {
         tickAtVoice: false,
         voiceVolume: "normal",
         signalVolume: "normal",
+        quizSound: "on",
         tickTimbre: "standard",
         commentMode: "none",
         commentFrequency: "normal",
@@ -3742,6 +3781,10 @@ const DRIPBAG_MEMO_FIXES_V13 = [
   ["手順の注ぎ分け（蒸らしの量と、2回目、3回目の区切り）は、公式の合計量をもとにしたアプリの目安です。スケールがなければ、声の合図の時刻に合わせて、少しずつ注げば大丈夫です。", "1回ごとの量は目安です。"],
 ];
 const DRIPBAG_MEMO_V13_KEY = "coffee-recipe-timer-shared-dripbag-memo-v13";
+// v1.4.4: shorter drip-bag recipe names. [old name, new name]; only a
+// built-in drip bag still carrying the old name exactly is renamed.
+const DRIPBAG_NAMES_V15 = [["スターバックス オリガミ ハウス ブレンド","スターバックス オリガミ"],["ドトール ドリップコーヒー オリジナルブレンド","ドトール オリジナルブレンド"],["ドトール 直火焙煎ドリップ","ドトール 直火焙煎"],["UCC 職人の珈琲 ワンドリップコーヒー","UCC 職人の珈琲"],["UCC 珈琲探究 ドリップコーヒー（カップオン）","UCC 珈琲探究"],["AGF ブレンディ ドリップパック スペシャル・ブレンド","AGF ブレンディ"],["AGF ちょっと贅沢な珈琲店 ドリップパック","AGF ちょっと贅沢な珈琲店"],["小川珈琲 ドリップコーヒー","小川珈琲"],["猿田彦珈琲 ドリップバッグ","猿田彦珈琲"],["キーコーヒー ドリップ オン","キーコーヒー ドリップオン"],["カルディ マイルドカルディ ドリップ","カルディ マイルドカルディ"],["タリーズ ジップス シングルサーブ ハウスブレンド","タリーズ ハウスブレンド"]];
+const DRIPBAG_NAMES_V15_KEY = "coffee-recipe-timer-shared-dripbag-names-v15";
 const RECIPE_CATEGORY_LABEL = {
   coffee: "コーヒー",
   tea: "ティー",
@@ -5125,51 +5168,51 @@ function baristaRecipes(startId, folderId) {
 // marked as such rather than filled in with guesses.
 function dripBagRecipes(startId, folderId) {
   const data = [
-    ["スターバックス オリガミ ハウス ブレンド", null, 140, "カップに掛けるタイプ",
+    ["スターバックス オリガミ", null, 140, "カップに掛けるタイプ",
       `メーカー: ネスレ日本（スターバックスの商品）。公式の淹れ方: ドリッパーの上を中央からゆっくり開け、両側を内側に押し込んでカップの中央に固定します。粉全体が湿る程度のお湯で20〜30秒蒸らしてから、ゆっくり注ぎます。できあがりは約140ミリリットルです。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: ナッツとココアのニュアンス、ほのかな甘み。中煎りで、酸味とコクのバランス型です。向いている人: スターバックスの味が好きな人、贈り物を探している人。よいところ: 手に入りやすく、ブレンドの種類が多いです。気をつけたいところ: 1杯あたりは割高になりがちです。出典: nestle.jp の「オリガミ ハウス ブレンド」の商品ページ。`,
       100,
       [[0, 20, "粉全体が湿るくらい、少しだけ注いで蒸らす"], [30, 60, "ゆっくり注ぐ"], [60, 60, "残りをゆっくり注ぐ"]]],
-    ["ドトール ドリップコーヒー オリジナルブレンド", 10, 160, "カップに載せるタイプ、粉10グラム",
+    ["ドトール オリジナルブレンド", 10, 160, "カップに載せるタイプ、粉10グラム",
       `メーカー: ドトールコーヒー。公式の淹れ方: よく沸かしたお湯を少し注いで約20秒蒸らし、2〜3回に分けてやさしく注ぎます。できあがりの目安は160ミリリットルで、好みで調整してかまいません。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 甘み、酸味、苦みのバランスを大切にした、まろやかな味。向いている人: 毎日飲む人、たっぷり飲みたい人。よいところ: 粉が10グラムと多めで、薄くなりにくいです。気をつけたいところ: 大袋の商品が中心です。出典: doutor.co.jp の商品ページ「ドリップコーヒー オリジナルブレンド」と「おいしい淹れ方」。`,
       110,
       [[0, 20, "少しだけ注いで蒸らす"], [20, 70, ""], [50, 70, ""]]],
-    ["ドトール 直火焙煎ドリップ", 7, 140, "カップに掛けるタイプ、粉7グラム",
+    ["ドトール 直火焙煎", 7, 140, "カップに掛けるタイプ、粉7グラム",
       `メーカー: ドトールコーヒー。公式の淹れ方: よく沸かしたお湯を少し注いで約20秒蒸らし、2〜3回に分けて注ぎます。できあがりの目安は140ミリリットルです。アイスにするときは、氷を5〜6個入れた耐熱グラスに、お湯80ミリリットルで淹れます。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 香ばしく、まろやかで、バランスのよい飲み心地。向いている人: すっきり軽めに飲みたい人。よいところ: 手頃で、アイスの淹れ方も公式にあります。気をつけたいところ: 粉が7グラムなので、多く注ぐと薄くなりやすいです。出典: doutor.co.jp の商品ページ「直火焙煎ドリップ」。`,
       100,
       [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
-    ["UCC 職人の珈琲 ワンドリップコーヒー", 7, 140, "カップに掛けるタイプ、粉7グラム",
+    ["UCC 職人の珈琲", 7, 140, "カップに掛けるタイプ、粉7グラム",
       `メーカー: UCC上島珈琲。公式の淹れ方: 少量の熱湯で約20秒蒸らし、2〜3回に分けて、合計約140ミリリットル注ぎます。背の低いカップでバッグがお湯につかってしまうときは、一度に注いで約4分浸しておく方法もあります。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: スーパーで買える定番シリーズで、甘い香りのリッチブレンド、穏やかなマイルドブレンド、深いコクのスペシャルブレンドなどがあります。向いている人: 手頃に毎日飲みたい人。よいところ: どこでも買いやすく、安いです。気をつけたいところ: 粉が7グラムなので、140ミリリットルより多く注ぐと薄くなりやすいです。出典: ucc.co.jp の「ワンドリップコーヒーの淹れ方」。粉の量は販売店の表記です。`,
       100,
       [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
-    ["UCC 珈琲探究 ドリップコーヒー（カップオン）", 10, 160, "カップに載せるタイプ、粉10グラム",
+    ["UCC 珈琲探究", 10, 160, "カップに載せるタイプ、粉10グラム",
       `メーカー: UCC上島珈琲。公式の淹れ方（カップに載せるタイプ共通）: 少量のお湯で約20秒蒸らし、2〜3回に分けて、合計約160ミリリットル注ぎます。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 産地や焙煎の違いを楽しめる、少し上のシリーズです。向いている人: 職人の珈琲より、しっかりした味がほしい人。よいところ: 粉が多めで、カップを選ばずに載せられます。気をつけたいところ: 職人の珈琲より割高です。出典: ucc.co.jp の「ワンドリップコーヒーの淹れ方」（カップオンタイプ）。粉の量は販売店の表記です。`,
       110,
       [[0, 20, "少しだけ注いで蒸らす"], [20, 70, ""], [50, 70, ""]]],
-    ["AGF ブレンディ ドリップパック スペシャル・ブレンド", 7, 140, "カップに掛けるタイプ、粉7グラム",
+    ["AGF ブレンディ", 7, 140, "カップに掛けるタイプ、粉7グラム",
       `メーカー: 味の素AGF。公式の淹れ方: カップを先にお湯で温めます。少量のお湯で約20秒蒸らし、2〜3回に分けてゆっくり注ぎます。お湯の量は袋に書いてあり、ウェブには数字がありません。このレシピの約140ミリリットルは販売店の表記です。袋の量と違うときは、袋のほうを優先してください。対応するカップの直径は6.5〜9センチです。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 香ばしく、まろやかなコクと控えめな酸味。向いている人: たくさん入った箱で、気軽に飲みたい人。よいところ: 安く、手に入りやすいです。気をつけたいところ: 粉が7グラムと少なめです。出典: agf.ajinomoto.co.jp の「ドリップパックの淹れ方」と商品ページ。`,
       100,
       [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
-    ["AGF ちょっと贅沢な珈琲店 ドリップパック", 7, 140, "カップに掛けるタイプ、粉7グラム",
+    ["AGF ちょっと贅沢な珈琲店", 7, 140, "カップに掛けるタイプ、粉7グラム",
       `メーカー: 味の素AGF。公式の淹れ方: ブレンディと同じです。カップを温め、少量のお湯で約20秒蒸らし、2〜3回に分けてゆっくり注ぎます。お湯の量は袋の記載を見てください。このレシピの約140ミリリットルは、同じ会社のブレンディの販売店の表記に合わせたアプリの目安です。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 上質なコクと豊かな香り、濃厚な味わい。向いている人: いつもより少しぜいたくしたい人。よいところ: 種類の詰め合わせがあり、飲み比べができます。気をつけたいところ: 粉が7グラムと少なめです。出典: agf.ajinomoto.co.jp の「ドリップパックの淹れ方」と商品ページ。`,
       100,
       [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
-    ["小川珈琲 ドリップコーヒー", 10, 140, "カップに掛けるタイプ",
+    ["小川珈琲", 10, 140, "カップに掛けるタイプ",
       `メーカー: 小川珈琲（京都）。公式の淹れ方: バッグを軽く振って粉を下に寄せ、切り取ってカップに固定します。少量のお湯で約20秒蒸らし、2〜3回に分けて注ぎます。できあがりは約130〜140ミリリットルです。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 有機珈琲オリジナルブレンドは香ばしく甘い香りでまろやか、スペシャルティコーヒーブレンドは華やかで爽やかな酸味です。向いている人: 香りや酸味を楽しみたい人、有機やフェアトレードを大切にしたい人。よいところ: 香りのよいブレンドがそろっています。気をつけたいところ: スーパーの定番より割高です。出典: oc-shop.co.jp（小川珈琲の公式オンラインショップ）の「ドリップコーヒーお試しセット」。粉の量は販売店の表記です。`,
       100,
       [[0, 20, "バッグを振って粉を下に寄せてから、少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
-    ["猿田彦珈琲 ドリップバッグ", null, 200, "カップに掛けるタイプ",
+    ["猿田彦珈琲", null, 200, "カップに掛けるタイプ",
       `メーカー: 猿田彦珈琲。公式の淹れ方: 少量のお湯で約20秒蒸らし、カップが満たされるまで少しずつ注ぎます。注ぎ終えたら約20秒そのまま浸してから、バッグを外します。合計の湯量は約200ミリリットルです。マグ用の「ゆっくりマグドリップバッグ」は約280ミリリットルです。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: カフェの味をそのまま楽しめるドリップバッグです。向いている人: マグでたっぷり飲みたい人、カフェの味が好きな人。よいところ: ほかのメーカーより湯量が多く、ゆったり飲めます。気をつけたいところ: 割高です。出典: sarutahiko.jp の「ドリップバッグの淹れ方」。`,
       110,
       [[0, 20, "少しだけ注いで蒸らす"], [20, 90, "少しずつ注ぐ"], [50, 90, "カップが満たされるまで少しずつ注ぐ。注ぎ終えたら、そのまま浸しておく"]]],
-    ["キーコーヒー ドリップ オン", 8, null, "カップに掛けるタイプ、粉8グラム",
+    ["キーコーヒー ドリップオン", 8, null, "カップに掛けるタイプ、粉8グラム",
       `メーカー: キーコーヒー。公式の説明: カップにセットしてお湯を注ぐだけで、特殊なフィルターが蒸らしを自動でしてくれます。お湯の量、注ぐ回数、時間は、公式のウェブには書かれていません。袋の記載を見て、量を合わせてください。このレシピは、注ぐ合図と外す目安の時刻だけの、アプリの目安です。${DRIPBAG_TEMP_NOTE}特徴: 酸味と苦みのバランスがよく、奥深いコク。向いている人: 細かい手順を気にせず淹れたい人。よいところ: 蒸らしを意識しなくてよいです。気をつけたいところ: 湯量の目安がウェブにないので、最初はパッケージで確かめる必要があります。出典: keycoffee.co.jp の「ドリップ オン」の商品ページ。`,
       90,
       [[0, null, "お湯を注ぐ。量は袋の記載に合わせる"], [40, null, "残りのお湯を注ぐ"]]],
-    ["カルディ マイルドカルディ ドリップ", 10, 150, "カップに掛けるタイプ、粉10グラム",
+    ["カルディ マイルドカルディ", 10, 150, "カップに掛けるタイプ、粉10グラム",
       `お店: カルディコーヒーファーム。公式の商品ページには、淹れ方が書かれていません。このレシピは、ほかのメーカーに共通する方法（約20秒蒸らし、2〜3回に分けて注ぐ）と、粉10グラムに合う約150ミリリットルをもとにした、アプリの目安です。袋に淹れ方が書いてあれば、そちらを優先してください。${DRIPBAG_TEMP_NOTE}特徴: ブラジルのやさしい甘みを生かした香り豊かな中煎り。店頭の試飲でおなじみの味です。向いている人: はじめての一袋を探している人。よいところ: 粉が10グラムと多めで、1杯70円台と手頃です。気をつけたいところ: 公式の淹れ方がウェブにありません。カルディには、ゲイシャなど香りの華やかな1袋売りのドリップもあります。出典: kaldi.co.jp の商品ページ「カフェカルディドリップ マイルドカルディ」。`,
       110,
       [[0, 20, "少しだけ注いで蒸らす"], [20, 65, ""], [50, 65, ""]]],
-    ["タリーズ ジップス シングルサーブ ハウスブレンド", null, null, "マグカップに掛けるタイプ",
+    ["タリーズ ハウスブレンド", null, null, "マグカップに掛けるタイプ",
       `お店: タリーズコーヒージャパン。公式の説明は「マグカップにセットしてお湯を注ぐだけ」です。お湯の量、蒸らし、時間、粉の量は、公式のウェブには書かれていません。袋の記載を見て、量を合わせてください。このレシピは、注ぐ合図と外す目安の時刻だけの、アプリの目安です。${DRIPBAG_TEMP_NOTE}特徴: ほどよいボディ、すっきりした酸味、なめらかな飲み口。向いている人: タリーズの定番の味が好きな人。よいところ: マグでそのまま淹れられます。気をつけたいところ: 淹れ方の数字がウェブにありません。出典: tullys.co.jp の商品ページ「ジップス シングルサーブ ハウスブレンド」。`,
       90,
       [[0, null, "マグにセットして、お湯を注ぐ。量は袋の記載に合わせる"], [40, null, "残りのお湯を注ぐ"]]],
@@ -5261,6 +5304,7 @@ function loadRecipes() {
         let migratedV12 = false;
         let migratedV13 = false;
         let migratedV14 = false;
+        let migratedV15 = false;
         try {
           migratedV2 = localStorage.getItem(SAMPLES_MIGRATED_KEY) === "1";
           migratedV3 = localStorage.getItem(SAMPLES_V3_KEY) === "1";
@@ -5275,6 +5319,7 @@ function loadRecipes() {
           migratedV12 = localStorage.getItem(SAMPLE_NAMES_V12_KEY) === "1";
           migratedV13 = localStorage.getItem(DRIPBAG_MEMO_V13_KEY) === "1";
           migratedV14 = localStorage.getItem(BARISTA_NAMES_V14_KEY) === "1";
+          migratedV15 = localStorage.getItem(DRIPBAG_NAMES_V15_KEY) === "1";
         } catch (e) {}
         if (!migratedV3) {
           // One-time correction of the built-in samples: drop the old
@@ -5560,6 +5605,19 @@ function loadRecipes() {
             localStorage.setItem(BARISTA_NAMES_V14_KEY, "1");
           } catch (e) {}
         }
+        if (!migratedV15) {
+          // One-time (2026-12-21): shorter names for the built-in drip
+          // bags. A name the visitor changed is kept as it is.
+          const renames = new Map(DRIPBAG_NAMES_V15);
+          list = list.map((r) => {
+            if (!r || !String(r.catalogKey || "").startsWith("dripbag-") || !renames.has(r.name)) return r;
+            return Object.assign({}, r, { name: renames.get(r.name) });
+          });
+          try {
+            localStorage.setItem(RECIPES_KEY, JSON.stringify(list));
+            localStorage.setItem(DRIPBAG_NAMES_V15_KEY, "1");
+          } catch (e) {}
+        }
         // Drop anything that is not a recipe object and repair
         // duplicate/missing ids, so damaged stored data can never
         // blank the whole app.
@@ -5608,6 +5666,7 @@ function loadRecipes() {
     localStorage.setItem(SAMPLE_NAMES_V12_KEY, "1");
     localStorage.setItem(DRIPBAG_MEMO_V13_KEY, "1");
     localStorage.setItem(BARISTA_NAMES_V14_KEY, "1");
+    localStorage.setItem(DRIPBAG_NAMES_V15_KEY, "1");
   } catch (e) {}
   return seeded;
 }
@@ -5632,6 +5691,7 @@ function render(focusHeading) {
   // it sits in the reading order as plain text.
   if (view.kind === "list" && lastRenderedKind !== "list") refreshMasterState();
   if (view.kind !== "brew" && soundPreview) stopSoundPreview(true);
+  if (view.kind !== "quiz") stopQuizAudio();
   // Re-rendering the screen already showing (a notice, a confirmation
   // row, a quiz answer) must not throw the reader back to the top:
   // keep the scroll position unless this is a move to a new screen or
@@ -7946,7 +8006,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.3";
+const APP_VERSION = "1.4.4";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8066,7 +8126,7 @@ function renderHowto() {
 
     <h2>クイズと読み物</h2>
     <ul>
-      <li>クイズモード: コーヒーの4択クイズで、全${QUIZ_ALL.length}問あります。難易度（入門、中級、上級）か、ジャンル（お店、豆と産地、人物、歴史など）を選んで、10問に挑戦します。問題はアプリの声では読み上げないので、VoiceOverなどで自分のペースで読めます。</li>
+      <li>クイズモード: コーヒーの4択クイズで、全${QUIZ_ALL.length}問あります。難易度（入門、中級、上級）か、ジャンル（お店、豆と産地、人物、歴史など）を選んで、10問に挑戦します。問題はアプリの声では読み上げないので、VoiceOverなどで自分のペースで読めます。答えを選ぶと、正解と不正解で違う効果音が鳴ります。効果音は設定の「クイズの効果音」で消せます。</li>
       <li>ドリップコーヒーについて: 淹れ方と、蒸らしや湯温など、一つ一つの手順の理由をまとめた読み物です。</li>
       <li>コーヒーの魅力をもっと: 健康、睡眠、カフェインの量、楽しみ方の工夫を、出典付きでまとめた読み物です。</li>
       <li>身近なコーヒー図鑑: スターバックス、タリーズ、ドトール、カルディ、無印良品、コンビニ、スーパーのドリップバッグ、インスタントコーヒーの豆と焙煎を、はじめての人向けにまとめた読み物です。最初の「きょうの図鑑ひとこと」で、図鑑から1つを日替わりで紹介します。</li>
@@ -8098,6 +8158,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.4: iPhoneでクイズの効果音が鳴らなかったのを直しました。設定に「クイズの効果音」を足しました。市販のドリップバッグのレシピ名を短くしました。</li>
       <li>1.4.3: クイズの選択肢と文を見直し、不自然な選択肢や日本語を直しました。満点のときの音を大きくしました。</li>
       <li>1.4.2: クイズと使い方の説明を、機能の説明だけにしました。</li>
       <li>1.4.1: レシピのボタンはレシピの名前だけにしました。長い見出しやボタンの名前を短くしました。</li>
@@ -10396,6 +10457,12 @@ function renderSettings() {
         ${optionsHtml([["small", "小さめ"], ["normal", "標準"], ["large", "大きめ"]], s.signalVolume || "normal")}
       </select></p>
       <p class="setting-note">※初期値は標準です。声の音量は「読み上げ」で別に変えられます。</p>
+      <p class="setting-label"><label for="quizSound">クイズの効果音</label></p>
+      <p>
+      <select id="quizSound" name="quizSound">
+        ${optionsHtml([["on", "鳴らす"], ["off", "鳴らさない"]], s.quizSound === "off" ? "off" : "on")}
+      </select></p>
+      <p class="setting-note">※初期値は鳴らすです。答えを選んだときと結果の画面で音が鳴ります。タイマーと同じく、iPhoneの消音モードやおやすみモードのときも鳴ります。鳴らしたくないときは、鳴らさないを選んでください。音量は「合図と効果音の音量」に従います。</p>
       <p class="setting-label"><label for="tickAtVoice">指示の声と合図が同じ時刻のとき</label></p>
       <p>
       <select id="tickAtVoice" name="tickAtVoice">
@@ -10565,6 +10632,7 @@ function renderSettings() {
       tickAtVoice: fd.get("tickAtVoice") === "both",
       voiceVolume: VOLUME_LEVELS[fd.get("voiceVolume")] ? fd.get("voiceVolume") : "normal",
       signalVolume: VOLUME_LEVELS[fd.get("signalVolume")] ? fd.get("signalVolume") : "normal",
+      quizSound: fd.get("quizSound") === "off" ? "off" : "on",
       tickTimbre: TICK_TIMBRES[fd.get("tickTimbre")] ? fd.get("tickTimbre") : "standard",
       preAnnounce: fd.get("preAnnounce") === "on",
       signalMode: !vibrationSupported() && fd.get("signalMode") === "sound" &&
@@ -14514,7 +14582,7 @@ app.addEventListener("click", (ev) => {
       // The set's difficulty and genre ride on the start
       // button's data attributes.
       stopSpeech();
-      ensureAudio();
+      startQuizAudio();
       startQuiz(btn.dataset.difficulty || "any", btn.dataset.genre || "mix");
       render(true);
       break;
@@ -14531,8 +14599,7 @@ app.addEventListener("click", (ev) => {
         playQuizCorrectSound();
       } else {
         quizState.streak = 0;
-        ensureAudio();
-        playQuizWrongSound();
+        playQuizMissSound();
       }
       render();
       const resultHeading = document.getElementById("quizResultHeading");

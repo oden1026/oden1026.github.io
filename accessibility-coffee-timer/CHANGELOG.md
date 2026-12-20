@@ -2,6 +2,14 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.4 (2026-12-21)
+
+- iPhoneでクイズの効果音(正解、不正解、結果)が鳴らなかったのを直しました。タイマーと同じしくみで音を出します。
+- 設定の「音」に「クイズの効果音」(鳴らす、鳴らさない)を足しました。
+- 市販のドリップバッグのレシピ名を短くしました(例: 「タリーズ ハウスブレンド」)。名前を自分で変えていた場合は、そのままです。
+
+English: Quiz sound effects now play on iPhone, a new setting turns them off, and the store-bought drip-bag recipes have shorter names.
+
 ## 1.4.3 (2026-12-21)
 
 - クイズの全問題を見直し、ありえない選択肢、形がそろっていない選択肢、不自然な日本語を直しました(約290か所)。
