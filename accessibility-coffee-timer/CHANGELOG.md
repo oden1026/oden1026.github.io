@@ -2,6 +2,15 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.10 (2026-12-21)
+
+- サンプルレシピ1など、注ぎ方のメモがあるレシピで、注ぎ始めの合図のあとに「35グラム注いで。」が聞こえないことがあったのを直しました。注ぐ量は録音の声で合図と同時に言い、メモ（「粉全体を濡らして…」）はそのあとに続けて読みます。途中の指示も同じです。
+- 説明がシンプルのときも、注ぎ始めの合図と同時に「35まで。」ともう一度言うようにしました。
+- 録音の声の読み込みが間に合わないときも、注ぎ始めの合図が声のすぐあとに鳴るようにしました。
+- いちばん上の段を、左上に「ホームへ戻る」、その横に画面の名前、そのあとに1つ前へ戻るボタンの順にしました。
+
+English: The pour amount is now always said in the recorded voice on the start note, with the recipe note after it; Home sits top-left beside the screen title.
+
 ## 1.4.9 (2026-12-21)
 
 - 「ホームへ戻る」などの戻るボタンが、画面の上と見出しのあとや画面の下に重なって出ていたのを直しました。戻るボタンは画面のいちばん上の1か所だけです。

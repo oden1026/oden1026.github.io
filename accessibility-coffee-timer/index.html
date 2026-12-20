@@ -105,10 +105,11 @@ li{margin:6px 0}
 .card h2{margin-top:0}
 .row{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
 /* The fixed navigation row (topNavHtml): stays at the top left. */
-.topnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;
+.topnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;
   margin:-12px -6px 8px;padding:8px 6px;background:var(--bg);
   border-bottom:1px solid var(--border)}
 .topnav button{min-height:48px;padding:8px 14px;font-size:.95em}
+.topnav h1{flex:1 1 10em;margin:0;font-size:1.3em;line-height:1.3}
 button{
   font:inherit;font-size:1em;font-weight:700;min-height:56px;
   padding:12px 20px;border-radius:18px;cursor:pointer;
@@ -605,6 +606,24 @@ function instructionSpeech(step, isLast, style) {
     if (isLast)
         parts.push("最後です。");
     return parts.join("");
+}
+// The instruction as two pieces for the voice. main is the pour
+// (「35グラム注いで。合計75グラム。」, and 「最後です。」), all recorded
+// clips, so it is said on time by the recorded voice and can go into
+// the background track. note is the recipe's own words (「粉全体を
+// 濡らして…」), said right after main by the device voice. Saying the
+// two as one line sent the whole line to the device voice, which the
+// background track could cut off at the start note.
+function instructionVoiceParts(step, isLast, style) {
+    const full = instructionSpeech(step, isLast, style);
+    if (style === "simple" || step.pourGrams == null || !step.instruction.trim())
+        return { main: full, note: "" };
+    const parts = [`${fmtNum(step.pourGrams)}グラム注いで。`];
+    if (step.cumulativeGrams != null && step.cumulativeGrams !== step.pourGrams)
+        parts.push(`合計${fmtNum(step.cumulativeGrams)}グラム。`);
+    if (isLast)
+        parts.push("最後です。");
+    return { main: parts.join(""), note: `${step.instruction.trim()}。` };
 }
 // 5-second warning: short, and previews the amounts so the kettle is ready.
 // `seconds` differs when catching up after background suspension, where the
@@ -5884,7 +5903,14 @@ function render(focusHeading) {
   else if (view.kind === "quiz") renderQuiz();
   else if (view.kind === "brew") renderBrew();
   const nav = topNavHtml();
-  if (nav) { app.insertAdjacentHTML("afterbegin", nav); removeDuplicateNavButtons(); }
+  if (nav) {
+    app.insertAdjacentHTML("afterbegin", nav);
+    const slot = app.querySelector(".topnav-title");
+    const h1 = app.querySelector(".topnav ~ h1, .topnav ~ * h1");
+    if (slot && h1) slot.replaceWith(h1);
+    else if (slot) slot.remove();
+    removeDuplicateNavButtons();
+  }
   if (focusHeading) {
     const h = app.querySelector("h1");
     if (h) h.focus();
@@ -5936,7 +5962,9 @@ function topNavHtml() {
     else if (target && target.kind !== "list")
       buttons.push(`<button type="button" data-act="back">${unsaved ? "保存せずに" : ""}${backLabel()}</button>`);
   }
-  return `<nav class="topnav" aria-label="移動">${buttons.join("")}</nav>`;
+  // The bar reads: ホームへ戻る (top-left corner), the screen's own
+  // heading beside it (moved in by render), then the step back.
+  return `<div class="topnav">${buttons[0]}<span class="topnav-title"></span>${buttons.slice(1).join("")}</div>`;
 }
 // Removes every other button on the screen that only does what a
 // top-row button does (each screen's own 「ホームへ戻る」, 「〜へ戻る」,
@@ -8206,7 +8234,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.9";
+const APP_VERSION = "1.4.10";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8232,7 +8260,7 @@ function renderHowto() {
     <ol>
       <li>始まりの音（初期値はチリンチリン）: 開始を押した合図です。まだ注ぎません。</li>
       <li>「最初の指示は35まで。」（説明が詳しくのときは「最初の指示は35グラム。」）: 最初に注ぐ量を先に伝えます。ケトルを構えて待ちます。</li>
-      <li>開始の合図（ピロリーン）: 声のすぐあとに鳴ります。ここがタイマーの0秒です。注ぎ始めます。説明が詳しくのときは、ここで「35グラム注いで。」と、注ぎ方の説明が続きます。</li>
+      <li>開始の合図（ピロリーン）: 声のすぐあとに鳴ります。ここがタイマーの0秒です。注ぎ始めます。合図と同時に「35まで。」（説明が詳しくのときは「35グラム注いで。」）ともう一度言います。レシピに注ぎ方のメモがあれば、そのあとに続けて読みます。</li>
       <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、いつもの高さの長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図と声」も選べます。</li>
       <li>予告「次、75まで。」: 次の指示の5秒前です。ケトルを構えます。</li>
       <li>指示「75まで。」: スケールの表示が75になるまで注ぎます。数字は、それまでに注いだ合計です。</li>
@@ -8358,6 +8386,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.10: 注ぎ始めの合図と同時に、どのレシピでも「35グラム注いで。」のように注ぐ量を言うようにしました。レシピのメモはそのあとに読みます。左上にホームへ戻る、その横に画面の名前を並べました。</li>
       <li>1.4.9: 戻るボタンを、画面のいちばん上の1か所だけにしました。</li>
       <li>1.4.8: どの画面でも、いちばん上に「ホームへ戻る」と1つ前へ戻るボタンを置きました。1分ごとの合図を、いつもの高さにしました。指示を読むのを、初期値でアプリの声だけにしました。</li>
       <li>1.4.7: 説明が詳しくのとき、始まりは「最初の指示は35グラム。」と短く言い、ピロリーンのあとに注ぎ方を言うようにしました。声と開始の合図の間を詰め、数字が伸びないようにしました。クイズは答えるとすぐに結果と解説の画面になり、不正解のときはブーと鳴ります。</li>
@@ -12910,7 +12939,6 @@ function renderBrewButtons() {
       const newButtons = newNav.querySelectorAll("button");
       if (oldButtons.length === newButtons.length)
         oldButtons.forEach((b, i) => { b.textContent = newButtons[i].textContent; });
-      else nav.innerHTML = newNav.innerHTML;
     }
   }
   // The scale controls and その他の操作 depend on the brew status
@@ -12976,6 +13004,7 @@ function cancelScheduled(keepStartedVoice) {
   if (!brew) return;
   if (!keepStartedVoice && brew.eventSpeechTimer) { clearTimeout(brew.eventSpeechTimer); brew.eventSpeechTimer = null; }
   if (!keepStartedVoice && brew.drainExtraTimer) { clearTimeout(brew.drainExtraTimer); brew.drainExtraTimer = null; }
+  if (!keepStartedVoice && brew.noteTimer) { clearTimeout(brew.noteTimer); brew.noteTimer = null; }
   cancelScheduledTones(brew.scheduledTones);
   brew.scheduledClosing = false;
   cancelVoicePlan(!keepStartedVoice);
@@ -13043,7 +13072,7 @@ function voicePlanEvents(r, now) {
         (!prev || warningAt >= prev.atSeconds) && warningAt > now)
       events.push({ key: "pre:" + step.id, stepId: step.id, pre: true, at: warningAt, text: preAnnounceSpeech(step, 5, style) });
     const isLast = step === r.steps[r.steps.length - 1];
-    events.push({ key: "inst:" + step.id, stepId: step.id, at: step.atSeconds, text: instructionSpeech(step, isLast, style) });
+    events.push({ key: "inst:" + step.id, stepId: step.id, at: step.atSeconds, text: instructionVoiceParts(step, isLast, style).main });
   });
   if (r.drainSeconds != null && !brew.drainFired)
     events.push({ key: "drain", at: r.drainSeconds, text: drainVoiceParts(style, categoryOf(r), r).recorded });
@@ -13326,7 +13355,7 @@ function trackEvents(r) {
     if (settings.preAnnounce && warningAt >= 0 && (!prev || warningAt >= prev.atSeconds))
       events.push({ key: "pre:" + step.id, at: warningAt, text: preAnnounceSpeech(step, 5, style) });
     const isLast = step === r.steps[r.steps.length - 1];
-    events.push({ key: "inst:" + step.id, at: step.atSeconds, text: instructionSpeech(step, isLast, style) });
+    events.push({ key: "inst:" + step.id, at: step.atSeconds, text: instructionVoiceParts(step, isLast, style).main });
   });
   if (r.drainSeconds != null)
     events.push({ key: "drain", at: r.drainSeconds, text: drainVoiceParts(style, categoryOf(r), r).recorded });
@@ -13473,6 +13502,7 @@ function syncTrack() {
   if (now >= brew.track.duration - 0.3) return;
   if (!brew.trackActive) {
     if (brew.trackNeedsTap) return;
+    if (brew.holdTrackUntil && Date.now() < brew.holdTrackUntil) return;
     if (activeWebVoice()) return; // let a voice already sounding finish
     startTrack();
     return;
@@ -13493,6 +13523,28 @@ document.addEventListener("pointerdown", () => {
     syncTrack();
   }
 }, { capture: true });
+// The recipe's own words after the pour (instructionVoiceParts),
+// started when the recorded pour line ends. Skipped when it would
+// still be talking at the next 5-second warning or instruction: the
+// words stay on the screen, and 指示を聞き直す says them.
+function scheduleInstructionNote(step, parts, now) {
+  const r = brew.recipe;
+  const startAt = voiceStartFor(r, step.atSeconds, parts.main) + measuredVoiceSecondsFor(parts.main) + 0.2;
+  const endAt = startAt + voiceSecondsFor(parts.note);
+  const next = r.steps.find((s) => s.atSeconds > step.atSeconds);
+  const limit = next ? next.atSeconds - (settings.preAnnounce ? 5 : 0) - 0.3
+    : (r.drainSeconds != null && r.drainSeconds > step.atSeconds ? r.drainSeconds - 0.3 : Infinity);
+  if (endAt > limit) return;
+  if (brew.noteTimer) clearTimeout(brew.noteTimer);
+  const thisBrew = brew;
+  // The background track waits for the note, so starting it cannot
+  // cut the device voice off (the track has nothing before 10 s).
+  brew.holdTrackUntil = Date.now() + (endAt - now + 0.3) * 1000;
+  brew.noteTimer = setTimeout(() => {
+    thisBrew.noteTimer = null;
+    if (brew === thisBrew && brew.status === "running") speak(parts.note, settings.rate);
+  }, Math.max(0, startAt - now) * 1000);
+}
 // tick()'s speech for an event the plan may already be saying.
 function speakEvent(key, text, at) {
   if (brew.firstAnnounced && brew.recipe.steps[0] && key === "inst:" + brew.recipe.steps[0].id) {
@@ -13877,7 +13929,10 @@ function tick() {
     const step = due[due.length - 1];
     const isLast = step === r.steps[r.steps.length - 1];
     brew.currentInstruction = instructionSpeech(step, isLast, settings.instructionStyle);
-    speakEvent("inst:" + step.id, brew.currentInstruction, step.atSeconds);
+    const voiceParts = instructionVoiceParts(step, isLast, settings.instructionStyle);
+    speakEvent("inst:" + step.id, voiceParts.main, step.atSeconds);
+    brew.lastSpeech = brew.currentInstruction;
+    if (voiceParts.note && autoSpeechOn() && !catchingUp) scheduleInstructionNote(step, voiceParts, now);
     signalVibrate([500]); // pour now: one long buzz
     changed = true;
   }
@@ -14070,17 +14125,33 @@ function startBrew() {
   // The start note comes about half a second after the line ends,
   // and never sooner than 3 seconds after 開始.
   const waitMs = Math.max(3, introAt + introDur + 0.5) * 1000;
+  const startedAt = Date.now();
+  // Decode the recorded voice now (it is usually ready long before the
+  // line is said), so the start note can follow the line's measured
+  // length rather than a cautious guess.
+  try { void loadRecordedBuffer(voiceStyleDef(settings.voiceStyle).recorded).catch(() => {}); } catch (e) {}
   brew.firstAnnounced = false;
   if (introText) {
     brew.introTimeout = setTimeout(() => {
       if (brew !== thisBrew || !brew.starting) return;
-      // Simple wording: the announcement already is the instruction,
-      // so it is not repeated at 0. Detailed: said again at 0.
-      brew.firstAnnounced = settings.instructionStyle === "simple";
+      // In both wordings the pour is said again on the start note
+      // (「35まで。」 / 「35グラム注いで。」), so the moment to pour is
+      // always marked by the voice as well as the note.
+      brew.firstAnnounced = false;
       speakAuto(introText);
+      // Re-time the start note on the line's real length, now that the
+      // recording has had time to load.
+      if (autoSpeechOn()) {
+        const want = Math.max(3, introAt + measuredVoiceSecondsFor(introText) + 0.5) * 1000;
+        const left = want - (Date.now() - startedAt);
+        if (Math.abs(want - waitMs) > 150 && brew.startTimeout) {
+          clearTimeout(brew.startTimeout);
+          brew.startTimeout = setTimeout(beginRun, Math.max(0, left));
+        }
+      }
     }, introAt * 1000);
   }
-  brew.startTimeout = setTimeout(() => {
+  const beginRun = () => {
     // If the reader left / duplicated / restarted during the start
     // sound, this timer belongs to a brew that no longer exists;
     // it must not start whatever brew replaced it.
@@ -14100,7 +14171,8 @@ function startBrew() {
     startTicking();
     persistBrew();
     refreshBrewTexts();
-  }, waitMs);
+  };
+  brew.startTimeout = setTimeout(beginRun, waitMs);
 }
 function pauseBrew() {
   if (!brew || brew.status !== "running") return;
