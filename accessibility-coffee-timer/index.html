@@ -565,6 +565,15 @@ function simpleTarget(step) {
     const target = step.cumulativeGrams ?? step.pourGrams;
     return target == null ? null : `${fmtNum(target)}まで`;
 }
+// The line said between the start sound and the start note.
+function firstIntroSpeech(step, style) {
+    const target = step.pourGrams != null ? (step.cumulativeGrams ?? step.pourGrams) : null;
+    if (target != null)
+        return style === "simple" ? `最初の指示は${fmtNum(target)}まで。` : `最初の指示は${fmtNum(target)}グラム。`;
+    if (step.instruction.trim())
+        return `最初の指示は、${step.instruction.trim()}。`;
+    return "";
+}
 function instructionSpeech(step, isLast, style) {
     if (style === "simple") {
         const target = simpleTarget(step);
@@ -579,7 +588,8 @@ function instructionSpeech(step, isLast, style) {
     const parts = [];
     if (step.pourGrams != null) {
         parts.push(`${fmtNum(step.pourGrams)}グラム注いで。`);
-        if (step.cumulativeGrams != null) {
+        // The first pour's total is the same number: said once only.
+        if (step.cumulativeGrams != null && step.cumulativeGrams !== step.pourGrams) {
             parts.push(`合計${fmtNum(step.cumulativeGrams)}グラム。`);
         }
     }
@@ -1984,9 +1994,39 @@ function playQuizPinpon() {
     beep(1318, 0.16, 0.55, 0.3, "sine");
     beep(2637, 0.16, 0.4, 0.07, "sine");
 }
+// The miss sound: a quiz-show buzzer 「ブー」. Two low square waves a
+// little apart in pitch give the rough buzz; it is as loud as the
+// correct-answer ピンポン so it is heard over VoiceOver.
 function playQuizWrongSound() {
-    beep(392, 0, 0.18, 0.1, "triangle");
-    beep(330, 0.17, 0.32, 0.1, "triangle");
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const start = ctx.currentTime + 0.01, dur = 0.6;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0, start);
+    out.gain.linearRampToValueAtTime(1, start + 0.015);
+    out.gain.setValueAtTime(1, start + dur - 0.06);
+    out.gain.linearRampToValueAtTime(0, start + dur);
+    // A low-pass keeps the buzz from sounding harsh.
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 1800;
+    out.connect(lp).connect(outNode(ctx, "signal"));
+    [[150, 0.13, "square"], [157, 0.1, "square"], [75, 0.12, "sawtooth"]].forEach(([freq, vol, type]) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        g.gain.value = vol;
+        osc.connect(g).connect(out);
+        const tone = { osc, gain: g };
+        immediateTones.push(tone);
+        osc.onended = () => {
+            const i = immediateTones.indexOf(tone);
+            if (i >= 0) immediateTones.splice(i, 1);
+        };
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+    });
 }
 function playQuizFanfare(tier, delaySec) {
     const base = delaySec || 0;
@@ -3140,6 +3180,27 @@ function timeStretchSamples(input, rate, sampleRate) {
 // Phrase clips (「120まで」) need no join at all, which is why common
 // amounts are recorded as whole phrases.
 const SHORT_DIGIT_SEC = 0.24;
+function trimClipSilence(data, start, length, sampleRate) {
+    const win = Math.max(1, Math.floor(sampleRate * 0.005));
+    let peak = 0;
+    for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(data[start + i]));
+    if (peak <= 0) return { start, length };
+    const threshold = peak * 0.06;
+    const loud = (from) => {
+        for (let j = from; j < Math.min(from + win, length); j++)
+            if (Math.abs(data[start + j]) > threshold) return true;
+        return false;
+    };
+    let on = 0;
+    while (on < length && !loud(on)) on += win;
+    let off = length - win;
+    while (off > on && !loud(off)) off -= win;
+    const lead = Math.floor(sampleRate * 0.015), tail = Math.floor(sampleRate * 0.04);
+    const s = Math.max(0, on - lead);
+    const e = Math.min(length, off + win + tail);
+    if (e - s < sampleRate * 0.05) return { start, length };
+    return { start: start + s, length: e - s };
+}
 const ATTACHING_CLIPS = new Set(["made", "gram", "byou", "do", "desu",
     "bai_desu", "kara", "ten"]);
 function joinClips(buffer, sprite, ids) {
@@ -3153,10 +3214,17 @@ function joinClips(buffer, sprite, ids) {
     ids.forEach((id, idIndex) => {
         const clip = sprite[id];
         if (!clip) return;
-        const start = Math.floor(clip[0] * sampleRate);
+        let start = Math.floor(clip[0] * sampleRate);
         let length = Math.min(Math.floor(clip[1] * sampleRate),
             data.length - start);
         if (length <= 0) return;
+        // Most clips carry up to a quarter second of silence before
+        // and after the word. Inside a run that silence is a gap in
+        // the middle of the sentence (「最初の指示は……35」), so it
+        // is trimmed, keeping a short margin around the voice.
+        const trimmed = trimClipSilence(data, start, length, sampleRate);
+        start = trimmed.start;
+        length = trimmed.length;
         // The one-mora digits 2 and 5 were recorded the way a lone
         // digit is read (にー, ごー). Inside a longer run (175グラム,
         // 合計125) they are cut short to a plain に / ご, ending with a
@@ -8035,20 +8103,23 @@ function renderQuiz() {
     <h1 tabindex="-1">クイズモード</h1>
     ${noticeHtml()}
     <p>${esc(setLabel)} 10問テスト・第${quizState.index + 1}問（全${questions.length}問）・ここまで${quizState.score}問正解${quizState.streak > 0 && !answered ? `・${quizState.streak}問連続正解中` : ""}</p>
+    ${answered ? `
+    <h2 id="quizResultHeading" tabindex="-1">${correct ? "正解です！ピンポン！" : `残念。正解は${item.answer + 1}番「${esc(item.choices[item.answer])}」です。`}</h2>
+    <h3>解説</h3>
+    <p>${esc(item.why)}</p>
+    <div class="row">
+      <button type="button" class="primary" data-act="quizNext">${quizState.index + 1 >= questions.length ? "結果を見る" : "次の問題"}</button>
+    </div>
+    <p>${esc(streakLine)}</p>
+    ${quizStageHtml(mood, caption)}
+    <h3>この問題</h3>
+    <p>${esc(item.q)}</p>
+    <p>${correct ? `あなたの答え: ${quizState.answered + 1}番「${esc(item.choices[quizState.answered])}」` : `あなたの答え: ${quizState.answered + 1}番「${esc(item.choices[quizState.answered])}」。正解: ${item.answer + 1}番「${esc(item.choices[item.answer])}」`}</p>` : `
     <p>この問題: ${esc(quizGenreLabel(item.genre))}／${esc(quizDifficultyLabel(item.difficulty))}</p>
     <h2>${esc(item.q)}</h2>
     <div>
-      ${item.choices.map((choice, i) => `<button type="button" class="quiz-choice" data-act="quizChoice" data-index="${i}" ${answered ? "disabled" : ""}>${i + 1}番: ${esc(choice)}${answered && i === item.answer ? "（正解）" : ""}${answered && i === quizState.answered && i !== item.answer ? "（あなたの答え）" : ""}</button>`).join("")}
-    </div>
-    ${answered ? `
-    <h2 id="quizResultHeading" tabindex="-1">${correct ? "正解です！ピンポン！" : `残念。正解は${item.answer + 1}番「${esc(item.choices[item.answer])}」です。`}</h2>
-    ${quizStageHtml(mood, caption)}
-    <h3>解説</h3>
-    <p>${esc(item.why)}</p>
-    <p>${esc(streakLine)}</p>
-    <div class="row">
-      <button type="button" class="primary" data-act="quizNext">${quizState.index + 1 >= questions.length ? "結果を見る" : "次の問題"}</button>
-    </div>` : ""}
+      ${item.choices.map((choice, i) => `<button type="button" class="quiz-choice" data-act="quizChoice" data-index="${i}">${i + 1}番: ${esc(choice)}</button>`).join("")}
+    </div>`}
     <p><button type="button" data-act="back">クイズをやめて${backLabel()}</button></p>`;
 }
 
@@ -8062,7 +8133,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.6";
+const APP_VERSION = "1.4.7";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8087,8 +8158,8 @@ function renderHowto() {
     <p>開始から終わりまで、聞こえる順に並べています。</p>
     <ol>
       <li>始まりの音（初期値はチリンチリン）: 開始を押した合図です。まだ注ぎません。</li>
-      <li>「最初の指示は、35まで。」: 最初に注ぐ量を先に伝えます。ケトルを構えて待ちます。</li>
-      <li>開始の合図（ピロリーン）: 開始を押してから約5秒後に鳴ります。ここがタイマーの0秒です。注ぎ始めます。</li>
+      <li>「最初の指示は35まで。」（説明が詳しくのときは「最初の指示は35グラム。」）: 最初に注ぐ量を先に伝えます。ケトルを構えて待ちます。</li>
+      <li>開始の合図（ピロリーン）: 声のすぐあとに鳴ります。ここがタイマーの0秒です。注ぎ始めます。説明が詳しくのときは、ここで「35グラム注いで。」と、注ぎ方の説明が続きます。</li>
       <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、低く長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図と声」も選べます。</li>
       <li>予告「次、75まで。」: 次の指示の5秒前です。ケトルを構えます。</li>
       <li>指示「75まで。」: スケールの表示が75になるまで注ぎます。数字は、それまでに注いだ合計です。</li>
@@ -8182,7 +8253,7 @@ function renderHowto() {
 
     <h2>クイズと読み物</h2>
     <ul>
-      <li>クイズモード: コーヒーの4択クイズで、全${QUIZ_ALL.length}問あります。難易度（入門、中級、上級）か、ジャンル（お店、豆と産地、人物、歴史など）を選んで、10問に挑戦します。問題はアプリの声では読み上げないので、VoiceOverなどで自分のペースで読めます。答えを選ぶと、正解と不正解で違う効果音が鳴ります。効果音は設定の「クイズの効果音」で消せます。</li>
+      <li>クイズモード: コーヒーの4択クイズで、全${QUIZ_ALL.length}問あります。難易度（入門、中級、上級）か、ジャンル（お店、豆と産地、人物、歴史など）を選んで、10問に挑戦します。問題はアプリの声では読み上げないので、VoiceOverなどで自分のペースで読めます。答えを選ぶと、正解はピンポン、不正解はブーの効果音が鳴り、すぐに結果と解説の画面になります。効果音は設定の「クイズの効果音」で消せます。</li>
       <li>ドリップコーヒーについて: 淹れ方と、蒸らしや湯温など、一つ一つの手順の理由をまとめた読み物です。</li>
       <li>コーヒーの魅力をもっと: 健康、睡眠、カフェインの量、楽しみ方の工夫を、出典付きでまとめた読み物です。</li>
       <li>身近なコーヒー図鑑: スターバックス、タリーズ、ドトール、カルディ、無印良品、コンビニ、スーパーのドリップバッグ、インスタントコーヒーの豆と焙煎を、はじめての人向けにまとめた読み物です。最初の「きょうの図鑑ひとこと」で、図鑑から1つを日替わりで紹介します。</li>
@@ -8214,6 +8285,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.7: 説明が詳しくのとき、始まりは「最初の指示は35グラム。」と短く言い、ピロリーンのあとに注ぎ方を言うようにしました。声と開始の合図の間を詰め、数字が伸びないようにしました。クイズは答えるとすぐに結果と解説の画面になり、不正解のときはブーと鳴ります。</li>
       <li>1.4.6: 市販のドリップバッグに、セブンプレミアム、ファミリーマート、ローソン、無印良品、トップバリュを足しました。</li>
       <li>1.4.5: 「詳しく」の読み上げで、数字の「2」と「5」が伸びないようにしました。5秒前の予告を短くして、注ぐ指示が遅れないようにしました。注ぐときは量を先に言います。</li>
       <li>1.4.4: iPhoneでクイズの効果音が鳴らなかったのを直しました。設定に「クイズの効果音」を足しました。市販のドリップバッグのレシピ名を短くしました。</li>
@@ -13416,6 +13488,29 @@ function vibrationTickOverlaps(r, mark) {
 function tickSounds(r, mark) {
   return signalUsesSound() && mark > 0 && mark <= tickLimit(r) && !tickMarkOverlaps(r, mark);
 }
+// The measured length of a line in the recorded voice, when the
+// recording is loaded and the line is all recorded clips; otherwise
+// the usual estimate. Used for the opening line, so the start note
+// follows the voice closely instead of after a guessed gap.
+function measuredVoiceSecondsFor(text) {
+  try {
+    const def = voiceStyleDef(settings.voiceStyle);
+    const buf = def.recorded && recordedBuffers[def.recorded];
+    // Not loaded yet: a generous guess, so the start note never
+    // cuts into the line.
+    if (!buf) return voiceSecondsFor(text) * 1.6;
+    const { segments } = tokenizeSpeech(text);
+    if (segments.some((s) => s.type === "synth")) return voiceSecondsFor(text);
+    const rate = effectiveSpeechRate(settings.rate, settings.voiceStyle);
+    const sprite = RECORDED_VOICE_SPRITES[def.recorded].clips;
+    let sec = settings.voiceCueOn === true ? 0.45 : 0;
+    segments.forEach((s, i) => {
+      if (s.type === "clips") sec += joinClips(buf, sprite, s.ids).length / buf.sampleRate / rate;
+      else if (s.type === "pause" && i < segments.length - 1) sec += s.sec;
+    });
+    return sec + 0.1;
+  } catch (e) { return voiceSecondsFor(text); }
+}
 function voiceSecondsFor(text) {
   const rate = effectiveSpeechRate(settings.rate, settings.voiceStyle);
   return (settings.voiceCueOn === true ? 0.45 : 0) + estimateSpeechSeconds(text, rate);
@@ -13874,16 +13969,24 @@ function startBrew() {
   const thisBrew = brew;
   const startDur = settings.startSound === "none" ? 0 : startSoundDef(settings.startSound).durationSec;
   const first = brew.recipe.steps[0];
-  const introText = first && first.atSeconds === 0
-    ? "最初の指示は、" + instructionSpeech(first, brew.recipe.steps.length === 1, settings.instructionStyle) : "";
+  // The announcement is one short, unbroken line: 「最初の指示は35まで。」
+  // (simple) or 「最初の指示は35グラム。」 (detailed). The detailed pour
+  // instruction itself (「35グラム注いで。」 and the recipe's note) is
+  // then said on the start note, as the pour begins, instead of a long
+  // announcement that ran on past the start note.
+  const introText = first && first.atSeconds === 0 ? firstIntroSpeech(first, settings.instructionStyle) : "";
   const introAt = startDur + 0.4;
-  const introDur = introText && autoSpeechOn() ? voiceSecondsFor(introText) : 0;
-  const waitMs = Math.max(5, introAt + introDur + 0.8) * 1000;
+  const introDur = introText && autoSpeechOn() ? measuredVoiceSecondsFor(introText) : 0;
+  // The start note comes about half a second after the line ends,
+  // and never sooner than 3 seconds after 開始.
+  const waitMs = Math.max(3, introAt + introDur + 0.5) * 1000;
   brew.firstAnnounced = false;
   if (introText) {
     brew.introTimeout = setTimeout(() => {
       if (brew !== thisBrew || !brew.starting) return;
-      brew.firstAnnounced = true;
+      // Simple wording: the announcement already is the instruction,
+      // so it is not repeated at 0. Detailed: said again at 0.
+      brew.firstAnnounced = settings.instructionStyle === "simple";
       speakAuto(introText);
     }, introAt * 1000);
   }
