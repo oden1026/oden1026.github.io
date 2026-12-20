@@ -3657,6 +3657,19 @@ const OLD_KONO_SAMPLE_NAME = "河野式（コーノ式）点滴法サンプル";
 const SAMPLES_V4_KEY = "coffee-recipe-timer-shared-samples-v4";
 const KAWANO_SAMPLE_NAME = "川野優馬さんの基本レシピ（LIGHT UP COFFEE）";
 const KASUYA_SAMPLE_NAME = "粕谷哲さんの4:6メソッド（基本）";
+// v12 (2026-12-21): until the owner has asked the two people whose
+// methods the samples follow, the samples carry no person's name. The
+// two names above stay only to recognise samples saved by older
+// versions; the seed and the v12 migration use these plain titles.
+const SAMPLE_1_NAME = "サンプルレシピ1";
+const SAMPLE_2_NAME = "サンプルレシピ2";
+const SAMPLE_NAMES_V12_KEY = "coffee-recipe-timer-shared-sample-names-v12";
+// Text in built-in memos that tied a sample to a person, and what it
+// becomes (applied by the v12 migration to recipes already saved).
+const SAMPLE_NAME_MEMO_FIXES = [
+  ["合う飲み物: 川野優馬さんの基本レシピのようなすっきりしたコーヒー", "合う飲み物: サンプルレシピ1のようなすっきりしたコーヒー"],
+  ["基本の注ぎ分けはサンプルレシピ2にあります。", ""],
+];
 // v5: the recipe list always starts with sample 1 (Kawano) and sample 2
 // (Kasuya), followed by the owner's 11 recorded recipes. This one-time
 // migration re-adds any of those 13 that are missing (e.g. a sample
@@ -4804,7 +4817,7 @@ function sampleRecipes(startId) {
       sampleKey: "kawano",
       category: "coffee",
       folderId: null,
-      name: KAWANO_SAMPLE_NAME,
+      name: SAMPLE_1_NAME,
       beanGrams: 14,
       waterTempC: 92,
       totalWaterGrams: 230,
@@ -4824,7 +4837,7 @@ function sampleRecipes(startId) {
       sampleKey: "kasuya",
       category: "coffee",
       folderId: null,
-      name: KASUYA_SAMPLE_NAME,
+      name: SAMPLE_2_NAME,
       beanGrams: 20,
       waterTempC: 92,
       totalWaterGrams: 300,
@@ -4999,7 +5012,7 @@ function foodSampleRecipes(startId, folderId) {
       [[0, "オーブンを230度に予熱し、材料を順に混ぜる"],
        [600, "型に流し入れてオーブンに入れ、焼き始める"]]],
     ["フレンチトースト（サンプル）", "food", null, "食パン2枚分",
-      "材料: 食パン2枚、卵1個、牛乳120グラム、砂糖大さじ1、バター適量。卵液にパンを浸してから、弱めの中火でじっくり焼きます。合う飲み物: 川野優馬さんの基本レシピのようなすっきりしたコーヒー、メルシー ミルフォワ。朝ごはんにもおやつにも。",
+      "材料: 食パン2枚、卵1個、牛乳120グラム、砂糖大さじ1、バター適量。卵液にパンを浸してから、弱めの中火でじっくり焼きます。合う飲み物: サンプルレシピ1のようなすっきりしたコーヒー、メルシー ミルフォワ。朝ごはんにもおやつにも。",
       960,
       [[0, "卵、牛乳、砂糖を混ぜ、食パンを卵液に浸す"],
        [600, "フライパンにバターを溶かし、パンを焼き始める"],
@@ -5044,7 +5057,7 @@ function baristaRecipes(startId, folderId) {
        [45, 240, "1分15秒までに累計300グラムまで注ぐ"],
        [75, 200, "1分45秒までに累計500グラムまで、少しゆっくり注ぐ。注ぎ終わったらスプーンで軽くかき混ぜ、ドリッパーを回す"]]],
     ["粕谷哲さんの4:6メソッド（甘さ寄り）", 20, 92, 300, "粗挽き",
-      "出典: 粕谷哲さんの4:6メソッドの調整例。前半40パーセントの注ぎ分けを、1投目50グラム、2投目70グラムにすると甘さ寄りになります。後半60パーセントは60グラムずつ3回で濃さを調整します。基本の注ぎ分けはサンプルレシピ2にあります。",
+      "出典: 粕谷哲さんの4:6メソッドの調整例。前半40パーセントの注ぎ分けを、1投目50グラム、2投目70グラムにすると甘さ寄りになります。後半60パーセントは60グラムずつ3回で濃さを調整します。",
       210,
       [[0, 50, ""], [45, 70, ""], [90, 60, ""], [130, 60, ""], [160, 60, ""]]],
     ["ジェームズ・ホフマンさんのフレンチプレス", 30, 100, 500, "中粗挽き",
@@ -5219,6 +5232,7 @@ function loadRecipes() {
         let migratedV9 = false;
         let migratedV10 = false;
         let migratedV11 = false;
+        let migratedV12 = false;
         try {
           migratedV2 = localStorage.getItem(SAMPLES_MIGRATED_KEY) === "1";
           migratedV3 = localStorage.getItem(SAMPLES_V3_KEY) === "1";
@@ -5230,6 +5244,7 @@ function loadRecipes() {
           migratedV9 = localStorage.getItem(NOTION_SYNC_V9_KEY) === "1";
           migratedV10 = localStorage.getItem(NOTION_SYNC_V10_KEY) === "1";
           migratedV11 = localStorage.getItem(DRIPBAG_V11_KEY) === "1";
+          migratedV12 = localStorage.getItem(SAMPLE_NAMES_V12_KEY) === "1";
         } catch (e) {}
         if (!migratedV3) {
           // One-time correction of the built-in samples: drop the old
@@ -5281,8 +5296,8 @@ function loadRecipes() {
           const ownerByName = new Map(ownerRecipes(0).map((r) => [r.name, r.ownerKey]));
           list = list.map((r) => {
             if (!r || r.sampleKey || r.ownerKey) return r;
-            if (r.name === KAWANO_SAMPLE_NAME) return Object.assign({}, r, { sampleKey: "kawano" });
-            if (r.name === KASUYA_SAMPLE_NAME) return Object.assign({}, r, { sampleKey: "kasuya" });
+            if (r.name === KAWANO_SAMPLE_NAME || r.name === SAMPLE_1_NAME) return Object.assign({}, r, { sampleKey: "kawano" });
+            if (r.name === KASUYA_SAMPLE_NAME || r.name === SAMPLE_2_NAME) return Object.assign({}, r, { sampleKey: "kasuya" });
             if (ownerByName.has(r.name)) return Object.assign({}, r, { ownerKey: ownerByName.get(r.name) });
             return r;
           });
@@ -5446,6 +5461,29 @@ function loadRecipes() {
             localStorage.setItem(DRIPBAG_V11_KEY, "1");
           } catch (e) {}
         }
+        if (!migratedV12) {
+          // One-time (2026-12-21): the two samples lose the person's name
+          // in their title, and two built-in memos lose the sentence that
+          // tied a sample to a person. Only built-in recipes are touched,
+          // only when they still have the old text; the visitor's own
+          // recipes, records and history are left exactly as they are.
+          list = list.map((r) => {
+            if (!r) return r;
+            let changed = null;
+            if (r.sampleKey === "kawano" && r.name === KAWANO_SAMPLE_NAME) changed = Object.assign({}, r, { name: SAMPLE_1_NAME });
+            if (r.sampleKey === "kasuya" && r.name === KASUYA_SAMPLE_NAME) changed = Object.assign({}, r, { name: SAMPLE_2_NAME });
+            if ((r.catalogKey || r.sampleKey) && typeof r.memo === "string" &&
+                SAMPLE_NAME_MEMO_FIXES.some(([from]) => r.memo.includes(from))) {
+              changed = changed || Object.assign({}, r);
+              SAMPLE_NAME_MEMO_FIXES.forEach(([from, to]) => { changed.memo = changed.memo.replace(from, to); });
+            }
+            return changed || r;
+          });
+          try {
+            localStorage.setItem(RECIPES_KEY, JSON.stringify(list));
+            localStorage.setItem(SAMPLE_NAMES_V12_KEY, "1");
+          } catch (e) {}
+        }
         // Drop anything that is not a recipe object and repair
         // duplicate/missing ids, so damaged stored data can never
         // blank the whole app.
@@ -5491,6 +5529,7 @@ function loadRecipes() {
     localStorage.setItem(NOTION_SYNC_V9_KEY, "1");
     localStorage.setItem(NOTION_SYNC_V10_KEY, "1");
     localStorage.setItem(DRIPBAG_V11_KEY, "1");
+    localStorage.setItem(SAMPLE_NAMES_V12_KEY, "1");
   } catch (e) {}
   return seeded;
 }
@@ -5638,8 +5677,8 @@ function orderedRecipes(list) {
     .map((entry) => entry[2]);
 }
 function recipeDisplayName(r) {
-  if (r.sampleKey === "kawano") return `サンプルレシピ1: ${r.name}`;
-  if (r.sampleKey === "kasuya") return `サンプルレシピ2: ${r.name}`;
+  if (r.sampleKey === "kawano") return r.name === SAMPLE_1_NAME ? r.name : `サンプルレシピ1: ${r.name}`;
+  if (r.sampleKey === "kasuya") return r.name === SAMPLE_2_NAME ? r.name : `サンプルレシピ2: ${r.name}`;
   return r.name;
 }
 // Recipes that come with the app (the two samples, KT coffee, KT tea,
@@ -7832,6 +7871,11 @@ function renderQuiz() {
 // start with ※, the same convention as the settings screen. Counts
 // that can change (the quiz total) are read from the data itself so
 // this page never goes stale.
+// The version shown in 使い方 and used for the GitHub release tag
+// (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
+// Raise it with each published change and add a line to CHANGELOG.md.
+const APP_VERSION = "1.3";
+const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
     <h1 tabindex="-1">このアプリの使い方</h1>
@@ -7980,6 +8024,16 @@ function renderHowto() {
       <li>指示が少し遅れて聞こえる: 合図と重ならないよう、わざと1秒ほど遅らせています。</li>
       <li>ホーム画面のアイコンから古いMuse版が開く、またはログイン画面が出る: 新しいアドレスをSafariで開いて、ホーム画面に追加し直してください。詳しくは、レシピ一覧の下の「Muse版から移ってきた人へ」にあります。</li>
     </ul>
+
+    <h2>バージョンと更新履歴</h2>
+    <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
+    <ul>
+      <li>1.3: 公開したレシピを、削除するか「公開を取り下げる」で取り下げられるようにしました。iOS 26とiOS 27でホーム画面に追加する手順を、この使い方に足しました。ホーム画面のアイコンの絵を作りました。録音の声を別のファイルに分けて、アプリ本体を軽くしました。サンプルレシピ1と2の名前を変えました。</li>
+      <li>1.2: 「みんなに公開」と「みんなが公開したレシピ」。市販のドリップバッグのレシピ集。キャラクターの名前。温度のピッカーの100の位。</li>
+      <li>1.1: 新しいアドレスへ引っ越し。ピッカーで数字を選ぶ、新しいレシピの作り方。</li>
+      <li>1.0: Muse版。</li>
+    </ul>
+    <p>※くわしい更新履歴は、GitHubの「Releases」のページにあります。アドレスは https://github.com/oden1026/oden1026.github.io/releases です。</p>
 
     <h2>すぐに開く</h2>
     <div class="row">
@@ -8569,15 +8623,15 @@ function renderGuide() {
     <h3>比率と濃度</h3>
     <p>豆とお湯の比率を変えると濃さが変わります。注ぐお湯の量に対して実際にカップに入る量は、粉が吸う分だけ少なくなります。抽出量を記録しておくと、レシピの再現性が上がります。</p>
     <h3>注ぎ分け</h3>
-    <p>粕谷哲さんの4:6メソッドは、お湯を前半40パーセントと後半60パーセントに分けて注ぐ方法です。前半の注ぎで酸味と甘みのバランスを、後半の注ぎで濃さを調整します。レシピ一覧の「サンプルレシピ2」でそのまま試せます。1投目を少なく、2投目を多くすると甘さ寄りになります。</p>
-    <p>川野優馬さんの基本レシピは、豆14グラムにお湯230グラム、粉の約16倍のお湯を蒸らし30秒込みの2分で注ぐ形です。レシピ一覧の「サンプルレシピ1」で試せます。注ぎの速さと落ち切りの時刻を記録すると、挽き目の調整の手がかりになります。</p>
+    <p>粕谷哲さんの4:6メソッドは、お湯を前半40パーセントと後半60パーセントに分けて注ぐ方法です。前半の注ぎで酸味と甘みのバランスを、後半の注ぎで濃さを調整します。1投目を少なく、2投目を多くすると甘さ寄りになります。</p>
+    <p>レシピ一覧の「サンプルレシピ1」は、豆14グラムにお湯230グラム、粉の約16倍のお湯を蒸らし30秒込みの2分で注ぐ形です。注ぎの速さと落ち切りの時刻を記録すると、挽き目の調整の手がかりになります。</p>
     <h3>撹拌と湯面</h3>
     <p>蒸らしの後にドリッパーを軽く回す、スプーンでそっと混ぜるなど、粉とお湯の触れ方を変えると抽出の進み方が変わります。湯面を一定に保つ注ぎ方と、湯面を下げ切ってから注ぐ方法でも味は変わります。一つずつ試して、メモに残すのがおすすめです。</p>
     <h3>水と器具</h3>
     <p>水の硬度や、ドリッパーの形、フィルターの種類でも味は変わります。円錐形は注ぎ方で味を動かしやすく、台形は安定しやすい傾向があります。器具を変えたときは、同じレシピで比べてみてください。</p>
 
     <h2>有名バリスタのレシピコーナー</h2>
-    <p>「みんなのレシピ集」の中にある「有名バリスタ」フォルダに、有名なバリスタが公開しているレシピを少しずつ追加していきます。出典は各レシピのメモに書いてあります。サンプルレシピ1の川野優馬さん（LIGHT UP COFFEE）と、サンプルレシピ2の粕谷哲さんの4:6メソッドも、このコーナーの仲間です。</p>
+    <p>「みんなのレシピ集」の中にある「有名バリスタ」フォルダに、有名なバリスタが公開しているレシピを少しずつ追加していきます。出典は各レシピのメモに書いてあります。</p>
     <ul>
       <li>ジェームズ・ホフマンさんのV60: 2007年のワールドバリスタチャンピオンが動画で紹介した方法です。豆30グラムにお湯500グラム、蒸らしでドリッパーを回して混ぜるのが特徴です。</li>
       <li>粕谷哲さんの4:6メソッド（甘さ寄り）: 前半の注ぎ分けを1投目50グラム、2投目70グラムにして甘さ寄りにする調整例です。</li>
