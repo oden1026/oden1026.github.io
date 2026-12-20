@@ -2,6 +2,14 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.5 (2026-12-21)
+
+- 録音の声で数字を読むとき、途中の「2」と「5」が「にー」「ごー」と伸びていたのを、短く読むようにしました(例: 175グラム)。
+- 指示の言い方が「詳しく」のとき、5秒前の予告を「あと5秒。175グラム。」だけにしました。合計まで言うと、ふつうの速さで5秒近くかかり、注ぐ指示が遅れていました。合計は注ぐときに言います。
+- 「詳しく」の注ぐ指示は、「〇グラム注いで。合計〇グラム。」を先に言い、レシピに書いた指示文はその後に言うようにしました。
+
+English: In the detailed voice, the digits 2 and 5 no longer drag, the 5-second warning is shorter so the pour cue is on time, and the pour amount is spoken first.
+
 ## 1.4.4 (2026-12-21)
 
 - iPhoneでクイズの効果音(正解、不正解、結果)が鳴らなかったのを直しました。タイマーと同じしくみで音を出します。

@@ -574,15 +574,17 @@ function instructionSpeech(step, isLast, style) {
             return `${step.instruction.trim()}。`;
         return "次。";
     }
+    // The pour itself comes first, so the moment to pour is the very
+    // first thing heard; the recipe's own note follows it.
     const parts = [];
-    if (step.instruction.trim())
-        parts.push(`${step.instruction.trim()}。`);
     if (step.pourGrams != null) {
         parts.push(`${fmtNum(step.pourGrams)}グラム注いで。`);
         if (step.cumulativeGrams != null) {
             parts.push(`合計${fmtNum(step.cumulativeGrams)}グラム。`);
         }
     }
+    if (step.instruction.trim())
+        parts.push(`${step.instruction.trim()}。`);
     if (parts.length === 0)
         parts.push("次の指示です。");
     if (isLast)
@@ -602,12 +604,12 @@ function preAnnounceSpeech(step, seconds = 5, style = "detailed") {
             return `次、${step.instruction.trim()}。`;
         return "次。";
     }
+    // Kept short enough to end well before the pour: with the total
+    // as well it ran 4.6-5.7 seconds at the default speed and pushed
+    // the pour instruction late. The total is said at the pour itself.
     const parts = [`あと${seconds}秒。`];
     if (step.pourGrams != null) {
         parts.push(`${fmtNum(step.pourGrams)}グラム。`);
-        if (step.cumulativeGrams != null) {
-            parts.push(`合計${fmtNum(step.cumulativeGrams)}グラム。`);
-        }
     }
     else if (step.instruction.trim()) {
         parts.push(`${step.instruction.trim()}。`);
@@ -3137,6 +3139,7 @@ function timeStretchSamples(input, rate, sampleRate) {
 // little more, the way they lean on the word before them in speech.
 // Phrase clips (「120まで」) need no join at all, which is why common
 // amounts are recorded as whole phrases.
+const SHORT_DIGIT_SEC = 0.24;
 const ATTACHING_CLIPS = new Set(["made", "gram", "byou", "do", "desu",
     "bai_desu", "kara", "ten"]);
 function joinClips(buffer, sprite, ids) {
@@ -3147,17 +3150,26 @@ function joinClips(buffer, sprite, ids) {
     // a held vowel (the female 「5」) ends softly instead of clicking.
     const tailFade = Math.floor(sampleRate * 0.02);
     const parts = [];
-    for (const id of ids) {
+    ids.forEach((id, idIndex) => {
         const clip = sprite[id];
-        if (!clip) continue;
+        if (!clip) return;
         const start = Math.floor(clip[0] * sampleRate);
-        const length = Math.min(Math.floor(clip[1] * sampleRate),
+        let length = Math.min(Math.floor(clip[1] * sampleRate),
             data.length - start);
-        if (length <= 0) continue;
+        if (length <= 0) return;
+        // The one-mora digits 2 and 5 were recorded the way a lone
+        // digit is read (にー, ごー). Inside a longer run (175グラム,
+        // 合計125) they are cut short to a plain に / ご, ending with a
+        // soft fade, so the number no longer drags.
+        let cut = false;
+        if ((id === "n2" || id === "n5") && ids.length > 1) {
+            const short = Math.floor(sampleRate * SHORT_DIGIT_SEC);
+            if (length > short) { length = short; cut = true; }
+        }
         const overlap = parts.length === 0 ? 0
             : Math.floor(sampleRate * (ATTACHING_CLIPS.has(id) ? 0.024 : 0.016));
-        parts.push({ start, length, overlap: Math.min(overlap, length - 1) });
-    }
+        parts.push({ start, length, overlap: Math.min(overlap, length - 1), cut });
+    });
     let total = 0;
     for (const part of parts) total += part.length - part.overlap;
     const joined = new Float32Array(Math.max(0, total));
@@ -3172,7 +3184,7 @@ function joinClips(buffer, sprite, ids) {
             } else if (index === 0 && i < fade) {
                 gain = i / fade;
             }
-            if (index === parts.length - 1 && i > part.length - tailFade) {
+            if ((index === parts.length - 1 || part.cut) && i > part.length - tailFade) {
                 gain *= Math.max(0, (part.length - i) / tailFade);
             }
             if (index > 0 && i < part.overlap) {
@@ -8006,7 +8018,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.4";
+const APP_VERSION = "1.4.5";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8158,6 +8170,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.5: 「詳しく」の読み上げで、数字の「2」と「5」が伸びないようにしました。5秒前の予告を短くして、注ぐ指示が遅れないようにしました。注ぐときは量を先に言います。</li>
       <li>1.4.4: iPhoneでクイズの効果音が鳴らなかったのを直しました。設定に「クイズの効果音」を足しました。市販のドリップバッグのレシピ名を短くしました。</li>
       <li>1.4.3: クイズの選択肢と文を見直し、不自然な選択肢や日本語を直しました。満点のときの音を大きくしました。</li>
       <li>1.4.2: クイズと使い方の説明を、機能の説明だけにしました。</li>
