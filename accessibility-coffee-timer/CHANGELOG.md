@@ -2,6 +2,12 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.9 (2026-12-21)
+
+- 「ホームへ戻る」などの戻るボタンが、画面の上と見出しのあとや画面の下に重なって出ていたのを直しました。戻るボタンは画面のいちばん上の1か所だけです。
+
+English: The way back is now only in the top row; duplicate back buttons elsewhere on each screen were removed.
+
 ## 1.4.8 (2026-12-21)
 
 - ホーム以外のどの画面でも、いちばん上に「ホームへ戻る」ボタンを置きました。レシピ集の奥など、1つ前の画面がホームでないときは、その隣に1つ前へ戻るボタンも置きました。スクロールしても画面の上に残ります。タイマーの画面では「タイマーをやめてホームへ戻る」になります。

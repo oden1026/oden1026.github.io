@@ -5884,7 +5884,7 @@ function render(focusHeading) {
   else if (view.kind === "quiz") renderQuiz();
   else if (view.kind === "brew") renderBrew();
   const nav = topNavHtml();
-  if (nav) app.insertAdjacentHTML("afterbegin", nav);
+  if (nav) { app.insertAdjacentHTML("afterbegin", nav); removeDuplicateNavButtons(); }
   if (focusHeading) {
     const h = app.querySelector("h1");
     if (h) h.focus();
@@ -5937,6 +5937,29 @@ function topNavHtml() {
       buttons.push(`<button type="button" data-act="back">${unsaved ? "保存せずに" : ""}${backLabel()}</button>`);
   }
   return `<nav class="topnav" aria-label="移動">${buttons.join("")}</nav>`;
+}
+// Removes every other button on the screen that only does what a
+// top-row button does (each screen's own 「ホームへ戻る」, 「〜へ戻る」,
+// 「やめてホームへ戻る」…), so there is one way back, at the top.
+function removeDuplicateNavButtons() {
+  const nav = app.querySelector(".topnav");
+  if (!nav) return;
+  const navActs = new Set([...nav.querySelectorAll("button")].map((b) => b.dataset.act));
+  const target = view.returnTo;
+  const backIsHome = !target || target.kind === "list";
+  const leaveIsHome = view.kind === "brew" && brew && recipeFolderId(brew.recipe) == null && brew.recipe.sampleKey;
+  for (const b of [...app.querySelectorAll("button[data-act]")]) {
+    if (nav.contains(b)) continue;
+    const act = b.dataset.act;
+    const dup = navActs.has(act) ||
+      (act === "back" && backIsHome) ||
+      (act === "leaveBrew" && leaveIsHome);
+    if (!dup) continue;
+    // A button with an id other code looks up (none today) is kept.
+    const parent = b.parentElement;
+    b.remove();
+    if (parent && parent !== app && !parent.id && !parent.querySelector("*") && !parent.textContent.trim()) parent.remove();
+  }
 }
 function noticeHtml() {
   return notice ? `<p class="notice" role="status">${esc(notice)}</p>` : "";
@@ -8183,7 +8206,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.8";
+const APP_VERSION = "1.4.9";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8228,7 +8251,7 @@ function renderHowto() {
       <li>指示を聞き直す: 今の指示をもう一度読みます。</li>
       <li>今どこ？: 経過時間、次の指示まで、今の合計を読みます。</li>
       <li>抽出前チェックリストを開く: 準備の確認リストです。</li>
-      <li>やめて戻る: 抽出をやめて戻ります。戻り先によって「やめてホームへ戻る」のように名前が変わります。</li>
+      <li>戻るボタン: 画面のいちばん上にあります。タイマーが動いている間は「タイマーをやめてホームへ戻る」「やめてフォルダへ戻る」のように名前が変わります。</li>
     </ul>
     <p>※その下に「分量の換算」「準備」「手順一覧」「その他の操作」の見出しが続きます。</p>
     <p>※分量の換算: 2人分、3人分、または豆の量を入れて換算すると、注ぐ量も同じ割合で変わります。時刻は変わりません。開始前と完成後に使えます。</p>
@@ -8237,7 +8260,7 @@ function renderHowto() {
     <p>開始した後は、ホーム画面やスケールのアプリに移っても、タイマー、合図、指示の声が続きます。ロック画面に再生中の表示が出ることがあります。</p>
     <p>※ほかのアプリにいる間は、コメントと締めのひと言は読まれないことがあります。録音にない言葉を含む指示も同じです。</p>
     <p>※Safariに戻ると、ずれがないか確かめて合わせ直します。</p>
-    <p>※途中で閉じたり「やめて戻る」で離れたりしても、12時間以内に同じレシピを開くと続きから再開します。</p>
+    <p>※途中で閉じたりいちばん上の戻るボタンで離れたりしても、12時間以内に同じレシピを開くと続きから再開します。</p>
 
     <p>※始める前に、タイマー画面の「準備」の見出しの中に「音の流れを聞いてみる」があります。このレシピの合図と声を、静かな時間を省いて短く通して聞けます。もう一度押すと止まります。</p>
 
@@ -8335,6 +8358,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.9: 戻るボタンを、画面のいちばん上の1か所だけにしました。</li>
       <li>1.4.8: どの画面でも、いちばん上に「ホームへ戻る」と1つ前へ戻るボタンを置きました。1分ごとの合図を、いつもの高さにしました。指示を読むのを、初期値でアプリの声だけにしました。</li>
       <li>1.4.7: 説明が詳しくのとき、始まりは「最初の指示は35グラム。」と短く言い、ピロリーンのあとに注ぎ方を言うようにしました。声と開始の合図の間を詰め、数字が伸びないようにしました。クイズは答えるとすぐに結果と解説の画面になり、不正解のときはブーと鳴ります。</li>
       <li>1.4.6: 市販のドリップバッグに、セブンプレミアム、ファミリーマート、ローソン、無印良品、トップバリュを足しました。</li>
@@ -12915,8 +12939,8 @@ const hasPour = brew.recipe.steps.some((step) => step.pourGrams != null);
 html += `<button type="button" data-act="where">今どこ？</button>`;
 const checklistTitle = isDrinkCategory(categoryOf(brew.recipe)) ? "抽出前チェックリスト" : "準備チェックリスト";
 html += `<button type="button" data-act="checklistToggle" aria-expanded="${brew.checklistOpen}">${brew.checklistOpen? `${checklistTitle}を閉じる`: `${checklistTitle}を開く`}</button>`;
-  const brewFolder = folderById(recipeFolderId(brew.recipe));
-  html += `<button type="button" data-act="leaveBrew">${brewFolder ? "やめてフォルダへ戻る" : brew.recipe.sampleKey ? "やめてホームへ戻る" : "やめてみんなのレシピ集へ戻る"}</button>`;
+  // The way back (やめてホームへ / フォルダへ戻る) is in the top
+  // navigation row only, not repeated here.
   wrap.innerHTML = html;
 }
 function refreshBrewTexts() {
