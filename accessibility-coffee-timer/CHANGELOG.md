@@ -2,6 +2,13 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.2 (2026-12-21)
+
+- クイズの画面の説明を、どんなクイズか(4択、全問題数、難易度とジャンルの分け方)だけにしました。
+- 使い方の説明から、お楽しみの演出をほのめかす文を外しました。説明は機能についてだけにしています。
+
+English: The quiz screen and the how-to now describe only what the features do.
+
 ## 1.4.1 (2026-12-21)
 
 - レシピのボタンは、レシピの名前だけにしました。豆の量や温度は、レシピの画面で分かります。
