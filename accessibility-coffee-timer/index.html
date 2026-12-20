@@ -3385,6 +3385,16 @@ function tickVibrationPattern(markSeconds) {
 }
 /* ---------- settings ---------- */
 const SETTINGS_KEY = "coffee-recipe-timer-settings";
+// Names the reader gave each character (empty = no name). Kept short
+// so a name never crowds the speech bubble.
+const CHARACTER_NAME_MAX = 20;
+function cleanCharacterName(v) {
+    return typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, CHARACTER_NAME_MAX) : "";
+}
+function cleanCharacterNames(v) {
+    const src = v && typeof v === "object" ? v : {};
+    return { kitten: cleanCharacterName(src.kitten), puppy: cleanCharacterName(src.puppy), hamster: cleanCharacterName(src.hamster) };
+}
 function loadSettings() {
     try {
         const raw = localStorage.getItem(SETTINGS_KEY);
@@ -3480,6 +3490,8 @@ function loadSettings() {
                 // Picture touch: "book" (Canva picture-book pictures where
                 // they exist) or "svg" (the original hand-drawn pictures).
                 artStyle: parsed.artStyle === "svg" ? "svg" : "book",
+                characterNames: cleanCharacterNames(parsed.characterNames),
+                showCharacterName: parsed.showCharacterName !== false,
                 // Who is using the app: "blind" (VoiceOver first: picture
                 // descriptions are readable text) or "sighted" (sighted or
                 // low-vision readers: descriptions and screen-reader tips
@@ -3519,6 +3531,8 @@ function loadSettings() {
         startSound: "doorbell",
         closingSound: "piano",
         imageCharacter: "kitten",
+        characterNames: cleanCharacterNames(null),
+        showCharacterName: true,
         artStyle: "book",
         // A first visit starts as 標準 (pictures, no
         // description text, voice and cues on). Settings saved by an
@@ -3676,6 +3690,11 @@ const BARISTA_FOLDER_NAME = "有名バリスタ";
 // were checked too and are all already here.
 const NOTION_SYNC_V9_KEY = "coffee-recipe-timer-shared-notion-sync-v9";
 const NOTION_SYNC_V10_KEY = "coffee-recipe-timer-shared-notion-sync-v10";
+// Drip-bag collection (2026-12-21); see dripBagRecipes().
+const DRIPBAG_V11_KEY = "coffee-recipe-timer-shared-dripbag-v11";
+const DRIPBAG_FOLDER_NAME = "市販のドリップバッグ";
+const DRIPBAG_TEMP_NOTE = "湯温: 公式の指定は「熱湯」や「よく沸かしたお湯」で、何度という数字はありません。一般には90〜95度が目安とされます。";
+const DRIPBAG_SPLIT_NOTE = "手順の注ぎ分け（蒸らしの量と、2回目、3回目の区切り）は、公式の合計量をもとにしたアプリの目安です。スケールがなければ、声の合図の時刻に合わせて、少しずつ注げば大丈夫です。";
 const RECIPE_CATEGORY_LABEL = {
   coffee: "コーヒー",
   tea: "ティー",
@@ -5048,6 +5067,83 @@ function baristaRecipes(startId, folderId) {
     })),
   }));
 }
+
+// Store-bought drip bags (2026-12-21). Each recipe follows the maker's
+// own published method, checked on its official page on 2026-12-21
+// (named at the end of each memo). Where the maker gives only a total
+// and "2 to 3 pours", the split into pours is the app's own guide and
+// the memo says so. No maker states a temperature in degrees (only
+// 熱湯 / よく沸かしたお湯), so the temperature is left unset and the
+// memo gives the general guide. Products with no published method are
+// marked as such rather than filled in with guesses.
+function dripBagRecipes(startId, folderId) {
+  const data = [
+    ["スターバックス オリガミ ハウス ブレンド", null, 140, "カップに掛けるタイプ",
+      `メーカー: ネスレ日本（スターバックスの商品）。公式の淹れ方: ドリッパーの上を中央からゆっくり開け、両側を内側に押し込んでカップの中央に固定します。粉全体が湿る程度のお湯で20〜30秒蒸らしてから、ゆっくり注ぎます。できあがりは約140ミリリットルです。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: ナッツとココアのニュアンス、ほのかな甘み。中煎りで、酸味とコクのバランス型です。向いている人: スターバックスの味が好きな人、贈り物を探している人。よいところ: 手に入りやすく、ブレンドの種類が多いです。気をつけたいところ: 1杯あたりは割高になりがちです。出典: nestle.jp の「オリガミ ハウス ブレンド」の商品ページ。`,
+      100,
+      [[0, 20, "粉全体が湿るくらい、少しだけ注いで蒸らす"], [30, 60, "ゆっくり注ぐ"], [60, 60, "残りをゆっくり注ぐ"]]],
+    ["ドトール ドリップコーヒー オリジナルブレンド", 10, 160, "カップに載せるタイプ、粉10グラム",
+      `メーカー: ドトールコーヒー。公式の淹れ方: よく沸かしたお湯を少し注いで約20秒蒸らし、2〜3回に分けてやさしく注ぎます。できあがりの目安は160ミリリットルで、好みで調整してかまいません。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 甘み、酸味、苦みのバランスを大切にした、まろやかな味。向いている人: 毎日飲む人、たっぷり飲みたい人。よいところ: 粉が10グラムと多めで、薄くなりにくいです。気をつけたいところ: 大袋の商品が中心です。出典: doutor.co.jp の商品ページ「ドリップコーヒー オリジナルブレンド」と「おいしい淹れ方」。`,
+      110,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 70, ""], [50, 70, ""]]],
+    ["ドトール 直火焙煎ドリップ", 7, 140, "カップに掛けるタイプ、粉7グラム",
+      `メーカー: ドトールコーヒー。公式の淹れ方: よく沸かしたお湯を少し注いで約20秒蒸らし、2〜3回に分けて注ぎます。できあがりの目安は140ミリリットルです。アイスにするときは、氷を5〜6個入れた耐熱グラスに、お湯80ミリリットルで淹れます。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 香ばしく、まろやかで、バランスのよい飲み心地。向いている人: すっきり軽めに飲みたい人。よいところ: 手頃で、アイスの淹れ方も公式にあります。気をつけたいところ: 粉が7グラムなので、多く注ぐと薄くなりやすいです。出典: doutor.co.jp の商品ページ「直火焙煎ドリップ」。`,
+      100,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
+    ["UCC 職人の珈琲 ワンドリップコーヒー", 7, 140, "カップに掛けるタイプ、粉7グラム",
+      `メーカー: UCC上島珈琲。公式の淹れ方: 少量の熱湯で約20秒蒸らし、2〜3回に分けて、合計約140ミリリットル注ぎます。背の低いカップでバッグがお湯につかってしまうときは、一度に注いで約4分浸しておく方法もあります。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: スーパーで買える定番シリーズで、甘い香りのリッチブレンド、穏やかなマイルドブレンド、深いコクのスペシャルブレンドなどがあります。向いている人: 手頃に毎日飲みたい人。よいところ: どこでも買いやすく、安いです。気をつけたいところ: 粉が7グラムなので、140ミリリットルより多く注ぐと薄くなりやすいです。出典: ucc.co.jp の「ワンドリップコーヒーの淹れ方」。粉の量は販売店の表記です。`,
+      100,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
+    ["UCC 珈琲探究 ドリップコーヒー（カップオン）", 10, 160, "カップに載せるタイプ、粉10グラム",
+      `メーカー: UCC上島珈琲。公式の淹れ方（カップに載せるタイプ共通）: 少量のお湯で約20秒蒸らし、2〜3回に分けて、合計約160ミリリットル注ぎます。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 産地や焙煎の違いを楽しめる、少し上のシリーズです。向いている人: 職人の珈琲より、しっかりした味がほしい人。よいところ: 粉が多めで、カップを選ばずに載せられます。気をつけたいところ: 職人の珈琲より割高です。出典: ucc.co.jp の「ワンドリップコーヒーの淹れ方」（カップオンタイプ）。粉の量は販売店の表記です。`,
+      110,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 70, ""], [50, 70, ""]]],
+    ["AGF ブレンディ ドリップパック スペシャル・ブレンド", 7, 140, "カップに掛けるタイプ、粉7グラム",
+      `メーカー: 味の素AGF。公式の淹れ方: カップを先にお湯で温めます。少量のお湯で約20秒蒸らし、2〜3回に分けてゆっくり注ぎます。お湯の量は袋に書いてあり、ウェブには数字がありません。このレシピの約140ミリリットルは販売店の表記です。袋の量と違うときは、袋のほうを優先してください。対応するカップの直径は6.5〜9センチです。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 香ばしく、まろやかなコクと控えめな酸味。向いている人: たくさん入った箱で、気軽に飲みたい人。よいところ: 安く、手に入りやすいです。気をつけたいところ: 粉が7グラムと少なめです。出典: agf.ajinomoto.co.jp の「ドリップパックの淹れ方」と商品ページ。`,
+      100,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
+    ["AGF ちょっと贅沢な珈琲店 ドリップパック", 7, 140, "カップに掛けるタイプ、粉7グラム",
+      `メーカー: 味の素AGF。公式の淹れ方: ブレンディと同じです。カップを温め、少量のお湯で約20秒蒸らし、2〜3回に分けてゆっくり注ぎます。お湯の量は袋の記載を見てください。このレシピの約140ミリリットルは、同じ会社のブレンディの販売店の表記に合わせたアプリの目安です。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 上質なコクと豊かな香り、濃厚な味わい。向いている人: いつもより少しぜいたくしたい人。よいところ: 種類の詰め合わせがあり、飲み比べができます。気をつけたいところ: 粉が7グラムと少なめです。出典: agf.ajinomoto.co.jp の「ドリップパックの淹れ方」と商品ページ。`,
+      100,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
+    ["小川珈琲 ドリップコーヒー", 10, 140, "カップに掛けるタイプ",
+      `メーカー: 小川珈琲（京都）。公式の淹れ方: バッグを軽く振って粉を下に寄せ、切り取ってカップに固定します。少量のお湯で約20秒蒸らし、2〜3回に分けて注ぎます。できあがりは約130〜140ミリリットルです。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 有機珈琲オリジナルブレンドは香ばしく甘い香りでまろやか、スペシャルティコーヒーブレンドは華やかで爽やかな酸味です。向いている人: 香りや酸味を楽しみたい人、有機やフェアトレードを大切にしたい人。よいところ: 香りのよいブレンドがそろっています。気をつけたいところ: スーパーの定番より割高です。出典: oc-shop.co.jp（小川珈琲の公式オンラインショップ）の「ドリップコーヒーお試しセット」。粉の量は販売店の表記です。`,
+      100,
+      [[0, 20, "バッグを振って粉を下に寄せてから、少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
+    ["猿田彦珈琲 ドリップバッグ", null, 200, "カップに掛けるタイプ",
+      `メーカー: 猿田彦珈琲。公式の淹れ方: 少量のお湯で約20秒蒸らし、カップが満たされるまで少しずつ注ぎます。注ぎ終えたら約20秒そのまま浸してから、バッグを外します。合計の湯量は約200ミリリットルです。マグ用の「ゆっくりマグドリップバッグ」は約280ミリリットルです。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: カフェの味をそのまま楽しめるドリップバッグです。向いている人: マグでたっぷり飲みたい人、カフェの味が好きな人。よいところ: ほかのメーカーより湯量が多く、ゆったり飲めます。気をつけたいところ: 割高です。出典: sarutahiko.jp の「ドリップバッグの淹れ方」。`,
+      110,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 90, "少しずつ注ぐ"], [50, 90, "カップが満たされるまで少しずつ注ぐ。注ぎ終えたら、そのまま浸しておく"]]],
+    ["キーコーヒー ドリップ オン", 8, null, "カップに掛けるタイプ、粉8グラム",
+      `メーカー: キーコーヒー。公式の説明: カップにセットしてお湯を注ぐだけで、特殊なフィルターが蒸らしを自動でしてくれます。お湯の量、注ぐ回数、時間は、公式のウェブには書かれていません。袋の記載を見て、量を合わせてください。このレシピは、注ぐ合図と外す目安の時刻だけの、アプリの目安です。${DRIPBAG_TEMP_NOTE}特徴: 酸味と苦みのバランスがよく、奥深いコク。向いている人: 細かい手順を気にせず淹れたい人。よいところ: 蒸らしを意識しなくてよいです。気をつけたいところ: 湯量の目安がウェブにないので、最初はパッケージで確かめる必要があります。出典: keycoffee.co.jp の「ドリップ オン」の商品ページ。`,
+      90,
+      [[0, null, "お湯を注ぐ。量は袋の記載に合わせる"], [40, null, "残りのお湯を注ぐ"]]],
+    ["カルディ マイルドカルディ ドリップ", 10, 150, "カップに掛けるタイプ、粉10グラム",
+      `お店: カルディコーヒーファーム。公式の商品ページには、淹れ方が書かれていません。このレシピは、ほかのメーカーに共通する方法（約20秒蒸らし、2〜3回に分けて注ぐ）と、粉10グラムに合う約150ミリリットルをもとにした、アプリの目安です。袋に淹れ方が書いてあれば、そちらを優先してください。${DRIPBAG_TEMP_NOTE}特徴: ブラジルのやさしい甘みを生かした香り豊かな中煎り。店頭の試飲でおなじみの味です。向いている人: はじめての一袋を探している人。よいところ: 粉が10グラムと多めで、1杯70円台と手頃です。気をつけたいところ: 公式の淹れ方がウェブにありません。カルディには、ゲイシャなど香りの華やかな1袋売りのドリップもあります。出典: kaldi.co.jp の商品ページ「カフェカルディドリップ マイルドカルディ」。`,
+      110,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 65, ""], [50, 65, ""]]],
+    ["タリーズ ジップス シングルサーブ ハウスブレンド", null, null, "マグカップに掛けるタイプ",
+      `お店: タリーズコーヒージャパン。公式の説明は「マグカップにセットしてお湯を注ぐだけ」です。お湯の量、蒸らし、時間、粉の量は、公式のウェブには書かれていません。袋の記載を見て、量を合わせてください。このレシピは、注ぐ合図と外す目安の時刻だけの、アプリの目安です。${DRIPBAG_TEMP_NOTE}特徴: ほどよいボディ、すっきりした酸味、なめらかな飲み口。向いている人: タリーズの定番の味が好きな人。よいところ: マグでそのまま淹れられます。気をつけたいところ: 淹れ方の数字がウェブにありません。出典: tullys.co.jp の商品ページ「ジップス シングルサーブ ハウスブレンド」。`,
+      90,
+      [[0, null, "マグにセットして、お湯を注ぐ。量は袋の記載に合わせる"], [40, null, "残りのお湯を注ぐ"]]],
+  ];
+  return data.map(([name, beanGrams, totalWaterGrams, grindNote, memo, drainSeconds, steps], i) => ({
+    id: startId + i,
+    catalogKey: `dripbag-${i + 1}`,
+    category: "coffee",
+    folderId: folderId == null ? null : folderId,
+    name,
+    beanGrams,
+    waterTempC: null,
+    totalWaterGrams,
+    grindNote,
+    memo,
+    drainSeconds,
+    steps: steps.map(([atSeconds, pourGrams, instruction], j) => ({
+      id: j + 1, atSeconds, instruction, pourGrams, pourEndSeconds: null,
+    })),
+  }));
+}
 // The old placeholder sample, only when it is still exactly as seeded. If
 // the user edited it, it is theirs now and is kept.
 function isUntouchedOldSample(r) {
@@ -5114,6 +5210,7 @@ function loadRecipes() {
         let migratedV8 = false;
         let migratedV9 = false;
         let migratedV10 = false;
+        let migratedV11 = false;
         try {
           migratedV2 = localStorage.getItem(SAMPLES_MIGRATED_KEY) === "1";
           migratedV3 = localStorage.getItem(SAMPLES_V3_KEY) === "1";
@@ -5124,6 +5221,7 @@ function loadRecipes() {
           migratedV8 = localStorage.getItem(BARISTA_V8_KEY) === "1";
           migratedV9 = localStorage.getItem(NOTION_SYNC_V9_KEY) === "1";
           migratedV10 = localStorage.getItem(NOTION_SYNC_V10_KEY) === "1";
+          migratedV11 = localStorage.getItem(DRIPBAG_V11_KEY) === "1";
         } catch (e) {}
         if (!migratedV3) {
           // One-time correction of the built-in samples: drop the old
@@ -5320,6 +5418,26 @@ function loadRecipes() {
             localStorage.setItem(NOTION_SYNC_V10_KEY, "1");
           } catch (e) {}
         }
+        if (!migratedV11) {
+          // One-time addition (2026-12-21): the store-bought drip-bag
+          // collection in its own folder. Each recipe is added only if
+          // no recipe with its key or exact name is here yet. Nothing
+          // the visitor saved is changed or removed.
+          const dripFolder = ensureFolder(DRIPBAG_FOLDER_NAME);
+          const haveCatalog = new Set(list.map((r) => r && r.catalogKey).filter(Boolean));
+          const names = new Set(list.map((r) => r && r.name));
+          let next = list.reduce((m, x) => Math.max(m, (x && x.id) || 0), 0) + 1;
+          for (const template of dripBagRecipes(0, dripFolder.id)) {
+            if (!haveCatalog.has(template.catalogKey) && !names.has(template.name)) {
+              list = [...list, Object.assign({}, template, { id: next })];
+              next += 1;
+            }
+          }
+          try {
+            localStorage.setItem(RECIPES_KEY, JSON.stringify(list));
+            localStorage.setItem(DRIPBAG_V11_KEY, "1");
+          } catch (e) {}
+        }
         // Drop anything that is not a recipe object and repair
         // duplicate/missing ids, so damaged stored data can never
         // blank the whole app.
@@ -5343,6 +5461,7 @@ function loadRecipes() {
   const ktTea = ensureFolder(KT_TEA_FOLDER_NAME);
   const foodSample = ensureFolder(FOOD_SAMPLE_FOLDER_NAME);
   const barista = ensureFolder(BARISTA_FOLDER_NAME);
+  const dripFolder = ensureFolder(DRIPBAG_FOLDER_NAME);
   const seeded = [
     ...sampleRecipes(1),
     ...ownerRecipes(3, kt.id),
@@ -5350,6 +5469,7 @@ function loadRecipes() {
     ...foodSampleRecipes(18, foodSample.id),
     ...baristaRecipes(23, barista.id),
     ...ownerRecipesV10(26, kt.id),
+    ...dripBagRecipes(29, dripFolder.id),
   ].map(withCumulative);
   try {
     localStorage.setItem(RECIPES_KEY, JSON.stringify(seeded));
@@ -5362,6 +5482,7 @@ function loadRecipes() {
     localStorage.setItem(BARISTA_V8_KEY, "1");
     localStorage.setItem(NOTION_SYNC_V9_KEY, "1");
     localStorage.setItem(NOTION_SYNC_V10_KEY, "1");
+    localStorage.setItem(DRIPBAG_V11_KEY, "1");
   } catch (e) {}
   return seeded;
 }
@@ -5422,6 +5543,7 @@ function render(focusHeading) {
   else if (view.kind === "newStart") renderNewStart();
   else if (view.kind === "pickerForm") renderPickerForm();
   else if (view.kind === "pickerShare") renderPickerShare();
+  else if (view.kind === "publicList") renderPublicList();
   else if (view.kind === "import") renderImport();
   else if (view.kind === "export") renderExport();
   else if (view.kind === "howto") renderHowto();
@@ -5649,6 +5771,7 @@ function renderList() {
     ${recipeFilterHtml()}
     <h3 class="collection-heading"><button type="button" class="primary collection-choice" data-act="collection"><span class="recipe-name">みんなのレシピ集</span><span class="recipe-meta">登録した人たちのフォルダとレシピ（${folders.length}つのフォルダ・${collectionCount}件）${recipeFilter === "all" ? "" : `。今は${RECIPE_FILTER_LABEL[recipeFilter]}だけを数えています`}</span></button></h3>
     ${samples.length ? samples.map((r) => recipeItemHtml(r, 3)).join("") : `<p>${RECIPE_FILTER_LABEL[recipeFilter]}のサンプルはありません。「表示する種類」で「すべてのレシピ」を選ぶと、サンプルが見えます。</p>`}
+    ${(() => { const f = folders.find((x) => x.name === DRIPBAG_FOLDER_NAME); return f ? `<p><button type="button" data-act="openFolder" data-id="${f.id}">市販のドリップバッグのレシピ集</button></p>` : ""; })()}
     <div class="row">
       <button type="button" data-act="new">新しいレシピ</button>
       <button type="button" data-act="import">テキストから読み込む</button>
@@ -5682,6 +5805,7 @@ function renderCollection() {
     <h1 tabindex="-1">みんなのレシピ集</h1>
     ${noticeHtml()}
     <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="publicList">みんなが公開したレシピを見る（インターネットから読み込み）</button></p>
     ${recipeFilterHtml()}
     <p>レシピ名を押すとタイマー画面へ進みます。フォルダ名を押すとフォルダ画面が開きます。${recipeFilter === "all" ? "" : `今は${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}</p>
     ${visibleFolders.map((f) => {
@@ -5698,6 +5822,13 @@ function renderCollection() {
     </div>
     ${spotIllustrationHtml("cards", true)}`;
 }
+function dripBagIntroHtml() {
+  return `<h2>このレシピ集について</h2>
+    <p>スーパーやコンビニ、カフェのお店で買えるドリップバッグを、メーカーの公式の淹れ方に合わせてタイマーにしました。袋の小さな文字を読まなくても、声と音の合図で淹れられます。</p>
+    <p>どのレシピも、メモに、公式の淹れ方、味の特徴、向いている人、よいところと気をつけたいところ、確かめたページをまとめています。レシピの画面の「準備」の見出しで読めます。</p>
+    <p>※2026年12月21日に、各社の公式ページで確かめた内容です。商品が変わることがあるので、袋の記載と違うときは袋を優先してください。どのメーカーも湯温は「熱湯」などの書き方で、何度という数字はないため、温度は入れていません。</p>
+    <p>※ドリップバッグの基本のコツは、「ドリップコーヒーについて」の「ドリップバッグの淹れ方」にもあります。</p>`;
+}
 function renderFolder() {
   const folder = folderById(view.folderId);
   if (!folder) { view = { kind: "collection" }; renderCollection(); return; }
@@ -5706,6 +5837,7 @@ function renderFolder() {
     <h1 tabindex="-1">${esc(folder.name)}</h1>
     ${noticeHtml()}
     <p><button type="button" data-act="collection">みんなのレシピ集へ戻る</button></p>
+    ${folder.name === DRIPBAG_FOLDER_NAME ? dripBagIntroHtml() : ""}
     ${recipeFilterHtml()}
     <h2>レシピ一覧</h2>
     <p>${recipeFilter === "all" ? "" : `${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}${items.length}件のレシピがあります。レシピの見出しボタンを押すとタイマー画面へ進み、すぐに開始できます。</p>
@@ -7761,7 +7893,9 @@ function renderHowto() {
       <li>テキストから読み込む: 人から受け取ったレシピの文章を貼り付けて読み込みます。時刻は「150」「2:30」「2分30秒」のどれでも書けます。</li>
       <li>複製と書き出し: タイマー画面の「その他の操作」にあります。最初から入っているレシピは編集できないので、複製してから自分用に直します。自分で作ったレシピは、ここから編集と削除もできます。</li>
       <li>みんなのレシピ集: 人ごとのフォルダにレシピをまとめる場所です。フォルダを開かなくても、レシピ名から直接タイマー画面へ進めます。</li>
+      <li>みんなが公開したレシピ: みんなのレシピ集の最初のボタンから開きます。アプリを使っている人が公開したレシピを、インターネットから読み込んで、自分のレシピに取り込めます。自分のレシピは、新しいレシピの最後の「みんなに公開」か、書き出しの画面の「みんなに公開する」で公開できます。公開した後に自分で消すことはできません。</li>
       <li>表示する種類: トップのピッカーで、コーヒー、ティー、ラテ、フード、お菓子のどれかに絞れます。</li>
+      <li>市販のドリップバッグのレシピ集: トップの「レシピ」の中にあるボタンから開きます。スターバックス、ドトール、UCC、AGF、カルディなどのドリップバッグを、メーカーの公式の淹れ方に合わせたタイマーで淹れられます。メモには、味の特徴とよいところ、気をつけたいところもあります。</li>
     </ul>
     <p>※レシピと設定は、このブラウザの中に保存されます。別の端末やブラウザへまとめて移すときは、設定の「記録のバックアップ」を使ってください。レシピを1件だけ人に渡すときは、書き出しと読み込みが便利です。</p>
 
@@ -7793,6 +7927,7 @@ function renderHowto() {
     <h3>キャラクターと文字の見やすさ</h3>
     <ul>
       <li>キャラクター: 子猫（初期値）、子犬、ハムスター。季節やイベントによって、ちょっとした変化があるかもしれません。トップのセリフは自動では読み上げません。</li>
+      <li>キャラクターの名前: 設定のキャラクターの項目で、キャラクターごとに名前を付けられます。「吹き出しのセリフの前に名前を出す」をオンにすると、セリフが「名前：セリフ」の形になります。</li>
       <li>文字サイズ: 標準、大きい、特大。白黒反転にもできます。</li>
     </ul>
 
@@ -8624,7 +8759,19 @@ function descriptionHtml(text, id) {
 }
 // What the descriptions call the café character: マスター猫 for the
 // kitten (the user's chosen name), and the same pattern for the others.
+function characterGivenName(kind) {
+  const names = settings.characterNames || {};
+  return cleanCharacterName(names[kind || settings.imageCharacter]);
+}
+// The line with the name in front (「ミルク：いらっしゃいませ」), when
+// a name is set and showing it is on.
+function namedLine(line) {
+  const name = characterGivenName();
+  return name && settings.showCharacterName !== false && line ? `${name}：${line}` : line;
+}
 function masterName() {
+  const given = characterGivenName();
+  if (given) return given;
   return settings.imageCharacter === "puppy" ? "マスター犬"
     : settings.imageCharacter === "hamster" ? "マスターハムスター" : "マスター猫";
 }
@@ -8905,7 +9052,7 @@ function characterStageHtml(kind, info) {
   // the whole stage is aria-hidden, so VoiceOver is unaffected).
   const bubble = info.bubble != null ? info.bubble
     : (view.kind === "brew" && brew ? brew.commentMessage : "");
-  return `<div class="char-stage scene-${info.scene}${info.pouring ? " is-pouring" : ""}${paused ? " is-paused" : ""}" id="charStage"><div aria-hidden="true">${characterSvg(kind)}</div><p class="char-bubble" id="charBubble" aria-hidden="true" ${bubble ? "" : "hidden"}>${esc(bubble)}</p>${descriptionHtml(caption)}</div>`;
+  return `<div class="char-stage scene-${info.scene}${info.pouring ? " is-pouring" : ""}${paused ? " is-paused" : ""}" id="charStage"><div aria-hidden="true">${characterSvg(kind)}</div><p class="char-bubble" id="charBubble" aria-hidden="true" ${bubble ? "" : "hidden"}>${esc(namedLine(bubble))}</p>${descriptionHtml(caption)}</div>`;
 }
 // The café master greeting below the recipes and the menu: the chosen
 // character (kitten by default) in the usual base outfit — ivory
@@ -8949,7 +9096,7 @@ function masterStageClass(master) {
 function welcomeStageHtml() {
   const master = currentMasterState();
   const caption = masterCaption(master);
-  return `<div class="${masterStageClass(master)}" id="welcomeStage"><div aria-hidden="true" data-master-talk="1" id="masterPicture">${characterSvg(settings.imageCharacter, "barista", master)}</div><button type="button" class="char-bubble" id="masterBubble" data-act="masterTalk" aria-label="${esc(masterBubbleLabel(master.line))}">${esc(master.line)}</button>${descriptionHtml(caption, "masterCaption")}</div>`;
+  return `<div class="${masterStageClass(master)}" id="welcomeStage"><div aria-hidden="true" data-master-talk="1" id="masterPicture">${characterSvg(settings.imageCharacter, "barista", master)}</div><button type="button" class="char-bubble" id="masterBubble" data-act="masterTalk" aria-label="${esc(masterBubbleLabel(namedLine(master.line)))}">${esc(namedLine(master.line))}</button>${descriptionHtml(caption, "masterCaption")}</div>`;
 }
 // Roll a new master line/mood in place, so focus stays on the bubble
 // button for VoiceOver. The new line is not spoken automatically; it
@@ -8963,8 +9110,8 @@ function updateMasterStage() {
   if (picture) picture.innerHTML = characterSvg(settings.imageCharacter, "barista", master);
   const bubble = document.getElementById("masterBubble");
   if (bubble) {
-    bubble.textContent = master.line;
-    bubble.setAttribute("aria-label", masterBubbleLabel(master.line));
+    bubble.textContent = namedLine(master.line);
+    bubble.setAttribute("aria-label", masterBubbleLabel(namedLine(master.line)));
   }
   const caption = document.getElementById("masterCaption");
   if (caption) caption.textContent = masterCaption(master);
@@ -8981,7 +9128,7 @@ function updateCharacterStage() {
   if (caption && caption.textContent !== text) caption.textContent = text;
   const bubbleEl = stage.querySelector(".char-bubble");
   if (bubbleEl) {
-    const bubbleText = brew ? brew.commentMessage : "";
+    const bubbleText = brew && brew.commentMessage ? namedLine(brew.commentMessage) : "";
     if (bubbleEl.textContent !== bubbleText) bubbleEl.textContent = bubbleText;
     bubbleEl.hidden = !bubbleText;
   }
@@ -10166,6 +10313,10 @@ function renderSettings() {
         ${optionsHtml(Object.entries(IMAGE_CHARACTER_LABEL), s.imageCharacter)}
       </select></p>
       <p class="setting-note">※場面で表情が変わります。</p>
+      <p class="setting-label"><label for="characterName">このキャラクターの名前（任意、20文字まで）</label></p>
+      <p><input id="characterName" name="characterName" type="text" maxlength="20" autocomplete="off" value="${esc((s.characterNames || {})[s.imageCharacter] || "")}"></p>
+      <p class="setting-note">※子猫、子犬、ハムスターに、それぞれ別の名前を付けられます。空欄なら名前なしです。名前を付けると、絵の説明でも「マスター猫」の代わりにその名前で呼びます。</p>
+      <p class="setting-label"><label><input type="checkbox" name="showCharacterName" ${s.showCharacterName !== false ? "checked" : ""}> 吹き出しのセリフの前に名前を出す</label></p>
       <p class="setting-label"><label for="artStyle">絵のタッチ</label></p>
       <p>
       <select id="artStyle" name="artStyle">
@@ -10238,7 +10389,18 @@ function renderSettings() {
       closingSound: fd.get("closingSound"),
       imageCharacter: fd.get("imageCharacter"),
       artStyle: ART_STYLE_LABEL[fd.get("artStyle")] ? fd.get("artStyle") : "book",
+      characterNames: Object.assign({}, cleanCharacterNames(previous.characterNames)),
+      showCharacterName: fd.get("showCharacterName") === "on",
     };
+    // The name box shows the current character's name. When the
+    // character itself was just changed, the box still holds the old
+    // character's name: show the new one's instead of copying it over.
+    const nameBox = document.getElementById("characterName");
+    if (previous.imageCharacter !== settings.imageCharacter) {
+      if (nameBox) nameBox.value = settings.characterNames[settings.imageCharacter] || "";
+    } else if (nameBox) {
+      settings.characterNames[settings.imageCharacter] = cleanCharacterName(nameBox.value);
+    }
     saveSettings();
     preloadRecordedVoice(settings.voiceStyle).catch(() => {});
     applyDisplaySettings();
@@ -10251,7 +10413,9 @@ function renderSettings() {
     if (previous.displayMode !== settings.displayMode ||
         previous.audience !== settings.audience ||
         previous.imageCharacter !== settings.imageCharacter ||
-        previous.costume !== settings.costume) {
+        previous.costume !== settings.costume ||
+        JSON.stringify(previous.characterNames) !== JSON.stringify(settings.characterNames) ||
+        previous.showCharacterName !== settings.showCharacterName) {
       document.getElementById("imagePreview").innerHTML = imageShown()
         ? characterStageHtml(settings.imageCharacter, { scene: "pour", pouring: true })
         : "";
@@ -10437,7 +10601,9 @@ function pickerSpec(category) {
   return {
     drink,
     amountHalf: category === "coffee" || category === "latte",
-    tempPlaces: drink ? [10, 1] : [100, 10, 1],
+    // 100 degrees (just-boiled water) is common for tea and some coffee,
+    // so drinks get the 100s place as well.
+    tempPlaces: [100, 10, 1],
     maxMinutes: drink ? 59 : 180,
   };
 }
@@ -10617,7 +10783,8 @@ function renderPickerForm() {
         </select></p>
         <p id="pkOwnNameRow"><label for="pkOwnName">自分のフォルダの名前（人の名前など）</label>
         <input id="pkOwnName" name="ownFolderName" type="text" maxlength="50"></p>
-        <p>今は、保存したあとに共有用の文章を表示します。「コピーする」でコピーして、メッセージなどで送ってください。受け取った人は「テキストから読み込む」で取り込めます。</p>
+        <p>公開すると、保存と同時に、レシピとフォルダの名前がインターネットに送られ、アプリを使う誰でも「みんなが公開したレシピ」で見て取り込めるようになります。公開した後に自分で消すことはできません。フォルダの名前には、本名ではなくニックネームを使うこともできます。</p>
+        <p>保存したあとに共有用の文章も表示するので、コピーして知り合いに直接送ることもできます。</p>
       </div>
       <div class="row">
         <button type="submit" class="primary">保存する</button>
@@ -10730,21 +10897,41 @@ function submitPickerForm(category) {
     ? `「${name}」を「${savedFolder.name}」フォルダに保存しました。`
     : `「${name}」を保存しました。`;
   if (isPublic) {
-    view = { kind: "pickerShare", recipeId: recipe.id };
+    view = { kind: "pickerShare", recipeId: recipe.id, folderName, sendState: "sending" };
+    sendPickerShare(recipe, folderName);
   } else {
     view = savedFolder ? { kind: "folder", folderId: savedFolder.id } : { kind: "collection" };
   }
   render(true);
 }
 // Step 3 (public only): the share text, ready to copy.
+function publicSendStatusText(state) {
+  if (state === "sent") return "みんなが公開したレシピに送りました。一覧に出るまで、数分かかることがあります。アプリからは、届いたかどうかまでは確かめられません。";
+  if (state === "failed") return "送れませんでした。インターネットにつながっているか確かめて、「もう一度送る」を押してください。";
+  return "みんなが公開したレシピに送っています。";
+}
+function sendPickerShare(recipe, folderName) {
+  postPublicRecipe(recipe, folderName).then((ok) => {
+    if (view.kind !== "pickerShare" || view.recipeId !== recipe.id) return;
+    view.sendState = ok ? "sent" : "failed";
+    const el = document.getElementById("publicSendStatus");
+    if (el && ok) el.textContent = publicSendStatusText("sent");
+    else render();
+  });
+}
 function renderPickerShare() {
   const r = recipes.find((x) => x.id === view.recipeId);
   if (!r) { view = { kind: "list" }; renderList(); return; }
   const folder = folderById(recipeFolderId(r));
   app.innerHTML = `
-    <h1 tabindex="-1">「${esc(r.name)}」を共有する</h1>
+    <h1 tabindex="-1">「${esc(r.name)}」を公開する</h1>
     ${noticeHtml()}
-    <p>下の文章をコピーして、メッセージなどで送ってください。受け取った人は、トップ画面の「テキストから読み込む」に貼り付けると、同じレシピを使えます。</p>
+    <h2>みんなへの公開</h2>
+    <p id="publicSendStatus" role="status">${publicSendStatusText(view.sendState)}</p>
+    ${view.sendState === "failed" ? `<p><button type="button" data-act="publicResend" data-id="${r.id}">もう一度送る</button></p>` : ""}
+    <p><button type="button" data-act="publicList">みんなが公開したレシピを見る</button></p>
+    <h2>知り合いに直接送る</h2>
+    <p>下の文章をコピーして、メッセージなどで送ることもできます。受け取った人は、トップ画面の「テキストから読み込む」に貼り付けると、同じレシピを使えます。</p>
     <p><label for="pickerShareText">共有用の文章</label>
     <textarea id="pickerShareText" rows="12" readonly>${esc(recipeToText(r))}</textarea></p>
     <div class="row">
@@ -10752,6 +10939,150 @@ function renderPickerShare() {
       ${folder ? `<button type="button" data-act="openFolder" data-id="${folder.id}">「${esc(folder.name)}」フォルダを開く</button>` : ""}
       <button type="button" data-act="brew" data-id="${r.id}">このレシピのタイマーを開く</button>
     </div>`;
+}
+
+/* ---------- みんなが公開したレシピ (Google Form + Sheet, 2026-12-21) ---------- */
+// Publishing sends the recipe text to a Google Form owned by the app's
+// author; the form's answers go to a Google Sheet that anyone with the
+// link can view, and the app reads that sheet back as CSV (gviz). No
+// sign-in is needed. Known limits, also told to the reader: the app
+// cannot see whether a post arrived (no-cors), a poster cannot delete
+// their own post (the author removes rows in the sheet), and gviz is
+// not an official API, so reading may stop working some day.
+// Only rows that start with PUBLIC_MARKER are shown, so stray form
+// answers never become recipes.
+const PUBLIC_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSf5NC0BkEX-cPYMMfqxH8CiP_egfO-nuap2q2Hvl4fDY2TTUA/formResponse";
+const PUBLIC_FORM_ENTRY = "entry.824127635";
+const PUBLIC_SHEET_CSV = "https://docs.google.com/spreadsheets/d/1nPe11X7siSuixgLfraYYhPkH99qRx5ojbH_J3LJhIkg/gviz/tq?tqx=out:csv&gid=1592374349";
+const PUBLIC_MARKER = "Accessibility Coffee Timer 公開レシピ";
+const PUBLIC_MAX_CHARS = 8000;
+function publicPostText(recipe, folderName) {
+  return [PUBLIC_MARKER, `フォルダ: ${folderName || PICKER_EVERYONE_FOLDER}`, recipeToText(recipe)].join("\n");
+}
+// Resolves true when the request left the device. With no-cors the
+// answer is opaque, so "sent" is all the app can know.
+function postPublicRecipe(recipe, folderName) {
+  const text = publicPostText(recipe, folderName);
+  if (text.length > PUBLIC_MAX_CHARS) return Promise.resolve(false);
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(false);
+  const body = new URLSearchParams();
+  body.set(PUBLIC_FORM_ENTRY, text);
+  return fetch(PUBLIC_FORM_URL, { method: "POST", mode: "no-cors", body })
+    .then(() => true, () => false);
+}
+// A small CSV reader (quoted fields, doubled quotes, line breaks in
+// quotes), enough for the gviz export.
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else quoted = false;
+      } else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+    else if (c !== "\r") field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+// One sheet row -> { folderName, draft, text, postedAt } or null.
+function publicEntryFromRow(row) {
+  const raw = String(row[1] || "").replace(/\r\n?/g, "\n");
+  const lines = raw.split("\n");
+  if ((lines[0] || "").trim() !== PUBLIC_MARKER) return null;
+  let folderName = PICKER_EVERYONE_FOLDER;
+  const rest = [];
+  lines.slice(1).forEach((line) => {
+    const m = line.match(/^フォルダ[:：]\s*(.*)$/);
+    if (m && rest.length === 0) folderName = m[1].trim().slice(0, 50) || PICKER_EVERYONE_FOLDER;
+    else rest.push(line);
+  });
+  const text = rest.join("\n").trim();
+  const parsed = parseRecipeText(text);
+  if (!parsed.draft) return null;
+  return { folderName, draft: parsed.draft, text, postedAt: String(row[0] || "") };
+}
+let publicState = { status: "idle", entries: [], error: "" };
+function loadPublicRecipes() {
+  publicState = { status: "loading", entries: [], error: "" };
+  return fetch(`${PUBLIC_SHEET_CSV}&t=${Date.now()}`, { cache: "no-store" })
+    .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.text(); })
+    .then((csv) => {
+      const rows = parseCsv(csv).slice(1);
+      const entries = rows.map(publicEntryFromRow).filter(Boolean).reverse();
+      publicState = { status: "done", entries, error: "" };
+    })
+    .catch(() => {
+      publicState = { status: "error", entries: [], error: "読み込めませんでした。インターネットにつながっているか確かめて、「もう一度読み込む」を押してください。" };
+    });
+}
+function publicEntryImported(entry) {
+  return recipes.some((r) => !r.sampleKey && r.name === entry.draft.name &&
+    recipeToText(r).trim() === entry.text);
+}
+function publicDateText(stamp) {
+  const m = String(stamp).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  return m ? `${m[1]}年${Number(m[2])}月${Number(m[3])}日` : "";
+}
+function renderPublicList() {
+  const st = publicState;
+  let body = "";
+  if (st.status === "loading" || st.status === "idle") {
+    body = `<p role="status">読み込んでいます。少しお待ちください。</p>`;
+  } else if (st.status === "error") {
+    body = `<p role="status">${esc(st.error)}</p>`;
+  } else if (!st.entries.length) {
+    body = `<p role="status">まだ公開されたレシピはありません。</p>`;
+  } else {
+    // No type filter here: the picker's counts are of the reader's own
+    // recipes, which would be misleading on this screen.
+    const filtered = st.entries.map((e, i) => ({ e, i }));
+    body = `<p role="status">${filtered.length}件のレシピがあります。新しく公開された順です。</p>` +
+      filtered.map(({ e, i }) => {
+        const date = publicDateText(e.postedAt);
+        const done = publicEntryImported(e);
+        return `<section>
+      <h3>${esc(e.draft.name)}</h3>
+      <p>${esc(e.folderName)}さんのフォルダ${date ? `・${date}に公開` : ""}</p>
+      <p>${esc(recipeSummary(e.draft, "detail", true))}</p>
+      ${e.draft.memo ? `<p>メモ: ${esc(e.draft.memo)}</p>` : ""}
+      <p><button type="button" data-act="publicImport" data-index="${i}">${done ? "取り込み済み。もう一度取り込む" : "自分のレシピに取り込んで開く"}</button></p>
+    </section>`;
+      }).join("");
+  }
+  app.innerHTML = `
+    <h1 tabindex="-1">みんなが公開したレシピ</h1>
+    ${noticeHtml()}
+    <p><button type="button" data-act="back">戻る</button></p>
+    <p>アプリを使っている人が「みんなに公開」で送ったレシピです。インターネットから読み込みます。取り込むと、公開した人の名前のフォルダに入り、タイマーで使えます。</p>
+    <h2>公開されたレシピ</h2>
+    ${body}
+    <div class="row"><button type="button" data-act="publicReload">もう一度読み込む</button></div>
+    <h2>公開について</h2>
+    <p>自分のレシピを公開するときは、「新しいレシピ」の最後で「みんなに公開」を選ぶか、レシピの画面の「その他の操作」の「書き出し」から公開します。</p>
+    <p>※公開したレシピは、アプリを使う誰でも見られます。公開した後に自分で消すことはできません。公開されたレシピは、作者が確かめて、ふさわしくないものを取り除くことがあります。</p>
+    <p>※送ったレシピが一覧に出るまで、数分かかることがあります。</p>`;
+}
+function importPublicEntry(entry) {
+  const folder = ensureFolder(entry.folderName);
+  const d = entry.draft;
+  const recipe = withCumulative({
+    id: nextId(recipes), name: d.name, category: categoryOf(d), beanGrams: d.beanGrams,
+    waterTempC: d.waterTempC, folderId: folder.id,
+    totalWaterGrams: d.totalWaterGrams, grindNote: d.grindNote, memo: d.memo,
+    drainSeconds: d.drainSeconds,
+    steps: d.steps.map((s, i) => ({ id: i + 1, atSeconds: s.atSeconds, instruction: s.instruction, pourGrams: s.pourGrams, pourEndSeconds: s.pourEndSeconds })),
+  });
+  recipes.push(recipe);
+  saveRecipes();
+  return recipe;
 }
 
 /* ---------- import / export ---------- */
@@ -10829,6 +11160,9 @@ function renderExport() {
 <button type="button" class="primary" data-act="copyExport">コピーする</button>
 <button type="button" data-act="back">戻る</button>
 </div>
+${isBuiltInRecipe(r) ? "" : `<h2>みんなに公開する</h2>
+<p>このレシピを「みんなが公開したレシピ」に送ります。アプリを使う誰でも見て取り込めるようになり、公開した後に自分で消すことはできません。フォルダの名前（${esc((folderById(recipeFolderId(r)) || { name: PICKER_EVERYONE_FOLDER }).name)}）も一緒に公開されます。</p>
+<div id="publicAskArea"><button type="button" data-act="publicAsk" data-id="${r.id}">みんなに公開する</button></div>`}
 <h2>共有カード</h2>
 <p>レシピ名・豆量・湯温・総量・手順と、記録がある場合は味の総評（10点満点）・香り・甘み・酸味・苦み・コク（各5点満点）・テイストメモ・感想を、1枚のテキストにしました。コピーしてSNSなどに貼れます。</p>
 <p><label for="shareCardText">共有カードのテキスト</label>
@@ -13186,6 +13520,61 @@ app.addEventListener("click", (ev) => {
     case "collection": notice = ""; view = { kind: "collection" }; render(true); break;
     case "new": notice = ""; view = { kind: "newStart", returnTo }; render(true); break;
     case "newInFolder": notice = ""; view = { kind: "newStart", folderId: id, returnTo }; render(true); break;
+    case "publicList":
+    case "publicReload": {
+      notice = "";
+      if (act === "publicList") view = { kind: "publicList", returnTo: view.kind === "publicList" ? view.returnTo : (view.kind === "pickerShare" ? { kind: "collection" } : returnTo) };
+      loadPublicRecipes().then(() => { if (view.kind === "publicList") render(); });
+      render(act === "publicList");
+      break;
+    }
+    case "publicImport": {
+      const entry = publicState.entries[Number(btn.dataset.index)];
+      if (!entry) break;
+      const recipe = importPublicEntry(entry);
+      notice = `「${recipe.name}」を「${entry.folderName}」フォルダに取り込みました。`;
+      brew = newBrew(recipe);
+      view = { kind: "brew", recipeId: recipe.id };
+      render(true);
+      break;
+    }
+    case "publicResend": {
+      const r = recipes.find((x) => x.id === id);
+      if (!r) break;
+      view.sendState = "sending";
+      render();
+      sendPickerShare(r, view.folderName || (folderById(recipeFolderId(r)) || { name: PICKER_EVERYONE_FOLDER }).name);
+      break;
+    }
+    case "publicAsk": {
+      const area = document.getElementById("publicAskArea");
+      if (!area) break;
+      area.innerHTML = `<h3 id="publicAskHeading" tabindex="-1">本当に公開しますか？</h3>
+<p>公開した後に自分で消すことはできません。</p>
+<div class="row">
+<button type="button" class="primary" data-act="publicSendExport" data-id="${id}">はい、公開します</button>
+<button type="button" data-act="publicAskCancel" data-id="${id}">やめる</button>
+</div>`;
+      document.getElementById("publicAskHeading").focus();
+      break;
+    }
+    case "publicAskCancel": {
+      const area = document.getElementById("publicAskArea");
+      if (!area) break;
+      area.innerHTML = `<p role="status">公開をやめました。</p><button type="button" data-act="publicAsk" data-id="${id}">みんなに公開する</button>`;
+      area.querySelector("button").focus();
+      break;
+    }
+    case "publicSendExport": {
+      const r = recipes.find((x) => x.id === id);
+      if (!r) break;
+      const folderName = (folderById(recipeFolderId(r)) || { name: PICKER_EVERYONE_FOLDER }).name;
+      view = { kind: "pickerShare", recipeId: r.id, folderName, sendState: "sending", returnTo: view.returnTo };
+      notice = "";
+      render(true);
+      sendPickerShare(r, folderName);
+      break;
+    }
     case "pickGenre": {
       const genre = RECIPE_CATEGORY_LABEL[btn.dataset.genre] ? btn.dataset.genre : "coffee";
       notice = "";
