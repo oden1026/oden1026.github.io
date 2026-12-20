@@ -3670,6 +3670,7 @@ const BARISTA_FOLDER_NAME = "有名バリスタ";
 // deleted or moved, and it is never added twice. The three teas
 // were checked too and are all already here.
 const NOTION_SYNC_V9_KEY = "coffee-recipe-timer-shared-notion-sync-v9";
+const NOTION_SYNC_V10_KEY = "coffee-recipe-timer-shared-notion-sync-v10";
 const RECIPE_CATEGORY_LABEL = {
   coffee: "コーヒー",
   tea: "ティー",
@@ -4876,6 +4877,40 @@ function ownerRecipes(startId, folderId) {
     })),
   }));
 }
+// Recipes synced from Notion on 2026-12-20 (ownerKey 13 to 15): the two
+// 4:6 cups of 12-20 and the first Doutor Geisha cup of 11-27, which
+// had not been brought in before. Same shape as ownerRecipes(), with
+// the key given explicitly. orderedRecipes() puts 13 and 14 above the
+// 12-18 recipe and 15 between 12-08 and 10-11, in date order.
+function ownerRecipesV10(startId, folderId) {
+  const data = [
+    [13, "2026-12-20 イルガチェフェ タケレマモ農園 ナチュラル 4:6メソッド（31番）", 20, 90, 300, "中粗挽き（コマンダンテ31番）",
+      "評価8.9点。常盤珈琲焙煎所赤羽店、浅煎り。HARIO V60 NEO、粕谷さんの4:6メソッドの基本形（60mlを5回）。25番より甘みが強く、冷めても香りと酸味が続いた。この日の好みはこちら。湯温は90度で沸かして常温のケトルに移したので、実際はもっと低め。手順の秒数は4:6メソッドの標準の目安。",
+      [[0, 60], [45, 60], [90, 60], [130, 60], [160, 60]]],
+    [14, "2026-12-20 イルガチェフェ タケレマモ農園 ナチュラル 4:6メソッド（25番）", 20, 90, 300, "中挽き（コマンダンテ25番）",
+      "評価8点。31番と挽き目だけを変えた1杯。31番より酸味が少し強い。とてもおいしく香りも良いが、好みは31番。湯温は90度で沸かして常温のケトルに移したので、実際はもっと低め。手順の秒数は4:6メソッドの標準の目安。",
+      [[0, 60], [45, 60], [90, 60], [130, 60], [160, 60]]],
+    [15, "2026-11-27 ドトール ゲイシャブレンド2026", 30, 90, 510, "中細挽き（ミル10番）",
+      "評価8.7点、抽出量約430ml。この豆の初回。4回注ぎで、蒸らし75まで注いで45秒待ち、255、430、510まで。計測ミスで実際の湯量は約500g。2回目以降の秒数は記録がないため、12月10日の記録と同じ30秒間隔で仮に置いた。香りがしっかり立ったが、ボディは少し軽め。",
+      [[0, 75], [45, 180], [75, 175], [105, 80]]],
+  ];
+  return data.map(([ownerKey, name, beanGrams, waterTempC, totalWaterGrams, grindNote, memo, steps], i) => ({
+    id: startId + i,
+    ownerKey,
+    category: "coffee",
+    folderId: folderId == null ? null : folderId,
+    name,
+    beanGrams,
+    waterTempC,
+    totalWaterGrams,
+    grindNote,
+    memo,
+    drainSeconds: null,
+    steps: steps.map(([atSeconds, pourGrams], j) => ({
+      id: j + 1, atSeconds, instruction: "", pourGrams, pourEndSeconds: null,
+    })),
+  }));
+}
 // The owner's three Lupicia teas from the tea recipe collection, in the
 // "KT tea" folder (tea is not coffee, so they do not go into KT coffee).
 // One pour step, then drainSeconds is the moment to take the leaves out.
@@ -5073,6 +5108,7 @@ function loadRecipes() {
         let migratedV7 = false;
         let migratedV8 = false;
         let migratedV9 = false;
+        let migratedV10 = false;
         try {
           migratedV2 = localStorage.getItem(SAMPLES_MIGRATED_KEY) === "1";
           migratedV3 = localStorage.getItem(SAMPLES_V3_KEY) === "1";
@@ -5082,6 +5118,7 @@ function loadRecipes() {
           migratedV7 = localStorage.getItem(CATEGORIES_V7_KEY) === "1";
           migratedV8 = localStorage.getItem(BARISTA_V8_KEY) === "1";
           migratedV9 = localStorage.getItem(NOTION_SYNC_V9_KEY) === "1";
+          migratedV10 = localStorage.getItem(NOTION_SYNC_V10_KEY) === "1";
         } catch (e) {}
         if (!migratedV3) {
           // One-time correction of the built-in samples: drop the old
@@ -5258,6 +5295,26 @@ function loadRecipes() {
             localStorage.setItem(NOTION_SYNC_V9_KEY, "1");
           } catch (e) {}
         }
+        if (!migratedV10) {
+          // One-time Notion sync (2026-12-20): add the three recipes of
+          // ownerKey 13 to 15 to the KT coffee folder, each only if no
+          // recipe with that key or exact name is here yet. Nothing the
+          // visitor saved is changed or removed.
+          const kt = ensureFolder(KT_FOLDER_NAME);
+          const haveOwner = new Set(list.map((r) => r && r.ownerKey).filter(Boolean));
+          const names = new Set(list.map((r) => r && r.name));
+          let next = list.reduce((m, x) => Math.max(m, (x && x.id) || 0), 0) + 1;
+          for (const template of ownerRecipesV10(0, kt.id)) {
+            if (!haveOwner.has(template.ownerKey) && !names.has(template.name)) {
+              list = [...list, Object.assign({}, template, { id: next })];
+              next += 1;
+            }
+          }
+          try {
+            localStorage.setItem(RECIPES_KEY, JSON.stringify(list));
+            localStorage.setItem(NOTION_SYNC_V10_KEY, "1");
+          } catch (e) {}
+        }
         // Drop anything that is not a recipe object and repair
         // duplicate/missing ids, so damaged stored data can never
         // blank the whole app.
@@ -5287,6 +5344,7 @@ function loadRecipes() {
     ...teaRecipes(15, ktTea.id),
     ...foodSampleRecipes(18, foodSample.id),
     ...baristaRecipes(23, barista.id),
+    ...ownerRecipesV10(26, kt.id),
   ].map(withCumulative);
   try {
     localStorage.setItem(RECIPES_KEY, JSON.stringify(seeded));
@@ -5298,6 +5356,7 @@ function loadRecipes() {
     localStorage.setItem(CATEGORIES_V7_KEY, "1");
     localStorage.setItem(BARISTA_V8_KEY, "1");
     localStorage.setItem(NOTION_SYNC_V9_KEY, "1");
+    localStorage.setItem(NOTION_SYNC_V10_KEY, "1");
   } catch (e) {}
   return seeded;
 }
@@ -5426,6 +5485,9 @@ function orderedRecipes(list) {
   const rank = (r) => {
     if (r.sampleKey === "kawano") return 0;
     if (r.sampleKey === "kasuya") return 1;
+    if (r.ownerKey === 13) return 1.2;
+    if (r.ownerKey === 14) return 1.3;
+    if (r.ownerKey === 15) return 4.5;
     if (r.ownerKey === 12) return 1.5;
     if (r.ownerKey) return 1 + r.ownerKey;
     if (r.teaKey) return 100 + r.teaKey;
