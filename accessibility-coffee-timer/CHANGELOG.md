@@ -2,6 +2,15 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.8 (2026-12-21)
+
+- ホーム以外のどの画面でも、いちばん上に「ホームへ戻る」ボタンを置きました。レシピ集の奥など、1つ前の画面がホームでないときは、その隣に1つ前へ戻るボタンも置きました。スクロールしても画面の上に残ります。タイマーの画面では「タイマーをやめてホームへ戻る」になります。
+- 1分、2分など分が変わるときの長い合図を、低い音ではなく、いつもの高さにしました。30秒だけ少し低い音のままです。
+- 設定の「出力モード」を「指示を読むのは」に変え、選択肢を「アプリの声」「VoiceOver」「両方」にしました。初期値はアプリの声です。両方だと、VoiceOverとアプリの声が重なり、VoiceOverが話す間はiPhoneがアプリの音を小さくします。
+- 今まで両方だった人は、一度だけアプリの声に切り替わります。両方に戻したいときは、設定で選び直してください。
+
+English: Fixed Home and one-step-back buttons at the top of every screen; minute ticks at the normal pitch; app voice only is now the default so VoiceOver does not talk over it.
+
 ## 1.4.7 (2026-12-21)
 
 - 説明が詳しくのとき、始まりの声を「最初の指示は35グラム。」と短く切れよくしました。注ぎ方の説明は、開始の合図（ピロリーン）のあと、0秒の指示で言います。

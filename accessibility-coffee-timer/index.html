@@ -104,6 +104,11 @@ li{margin:6px 0}
 .card{border:2px solid var(--border);border-radius:22px;padding:16px 18px;margin:20px 0;background:var(--surface)}
 .card h2{margin-top:0}
 .row{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+/* The fixed navigation row (topNavHtml): stays at the top left. */
+.topnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;
+  margin:-12px -6px 8px;padding:8px 6px;background:var(--bg);
+  border-bottom:1px solid var(--border)}
+.topnav button{min-height:48px;padding:8px 14px;font-size:.95em}
 button{
   font:inherit;font-size:1em;font-weight:700;min-height:56px;
   padding:12px 20px;border-radius:18px;cursor:pointer;
@@ -496,8 +501,8 @@ const STYLE_LABEL = {
     detailed: "詳しい",
 };
 const OUTPUT_LABEL = {
-    voice: "音声のみ",
-    text: "テキストのみ",
+    voice: "アプリの声",
+    text: "VoiceOver",
     both: "両方",
 };
 const COMMENT_MODE_LABEL = {
@@ -1874,9 +1879,9 @@ function tickBeepTones(profile, freq, offsetSec, durSec, volume) {
 function tickTones(markSeconds) {
     const profile = tickMinuteProfile(markSeconds);
     if (markSeconds % 60 === 0) {
-        // Minute change: one long tone an octave below the new
-        // minute's ticks, in the new minute's timbre.
-        return tickBeepTones(profile, profile.freq / 2, 0, 0.7, 0.14);
+        // Minute change: one long tone at the new minute's own tick
+        // pitch and timbre (only the 30-second ticks are lower).
+        return tickBeepTones(profile, profile.freq, 0, 0.7, 0.11);
     }
     const count = (markSeconds % 60) / 10;
     const halfMinute = markSeconds % 30 === 0;
@@ -3567,9 +3572,9 @@ function loadSettings() {
                 displayMode,
                 outputMode: displayMode === "image"
                     ? "text"
-                    : parsed.outputMode === "voice" || parsed.outputMode === "text"
+                    : parsed.outputMode === "both" || parsed.outputMode === "text"
                         ? parsed.outputMode
-                        : "both",
+                        : "voice",
                 preAnnounce: parsed.preAnnounce !== false,
                 signalMode: parsed.signalMode === "vibrate" ||
                     parsed.signalMode === "both" ||
@@ -3636,7 +3641,7 @@ function loadSettings() {
     return {
         instructionStyle: "simple",
         displayMode: "both",
-        outputMode: "both",
+        outputMode: "voice",
         preAnnounce: true,
         signalMode: "sound",
         tick10: true,
@@ -3909,6 +3914,21 @@ function finishLabel(category) {
 const OLD_KAWANO_TEMP_NOTE = "沸騰したお湯そのまま。";
 const KAWANO_TEMP_NOTE = "お湯は92度くらいが目安。沸騰したお湯を常温のケトルに移すと90〜94度くらいになります。温度計があれば90〜92度を目安にしてください。沸騰したお湯を直接注ぐわけではありません。";
 let settings = loadSettings();
+// One-time change (2026-12-21, 1.4.8): 両方 was the old default and
+// made VoiceOver read every instruction over the app's own voice
+// (iPhone also lowers the app's sound while VoiceOver talks). The new
+// default is the app's voice alone; a reader still on 両方 is moved
+// once. Choosing 両方 again afterwards is kept.
+const OUTPUT_VOICE_V1_KEY = "coffee-recipe-timer-output-voice-v1";
+try {
+  if (localStorage.getItem(OUTPUT_VOICE_V1_KEY) !== "1") {
+    if (settings.outputMode === "both" && settings.displayMode !== "image") {
+      settings.outputMode = "voice";
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }
+    localStorage.setItem(OUTPUT_VOICE_V1_KEY, "1");
+  }
+} catch (e) {}
 // Display mode gates the character images and automatic speech.
 // "accessibility": no images (text/voice as before). "both": images plus
 // voice and text. "image": images, no automatic speech (signal sounds
@@ -5863,6 +5883,8 @@ function render(focusHeading) {
   else if (view.kind === "titleReset") renderTitleReset();
   else if (view.kind === "quiz") renderQuiz();
   else if (view.kind === "brew") renderBrew();
+  const nav = topNavHtml();
+  if (nav) app.insertAdjacentHTML("afterbegin", nav);
   if (focusHeading) {
     const h = app.querySelector("h1");
     if (h) h.focus();
@@ -5887,6 +5909,34 @@ function render(focusHeading) {
   } else {
     window.scrollTo(0, 0);
   }
+}
+// The fixed navigation row at the very top of every screen except the
+// top screen: 「ホームへ戻る」 first, then the one-step-back button when
+// the step back is somewhere other than ホーム. It comes before the
+// screen's heading, so it is the first thing in the reading order and
+// one swipe left from the heading, however deep the screen is. It
+// stays at the top of the window while scrolling.
+const UNSAVED_FORM_KINDS = new Set(["form", "pickerForm", "folderForm", "pickerShare"]);
+function topNavHtml() {
+  if (view.kind === "list") return "";
+  const buttons = [];
+  if (view.kind === "brew" && brew) {
+    const active = brew.starting || brew.status === "running" || brew.status === "paused";
+    buttons.push(`<button type="button" data-act="home">${active ? "タイマーをやめてホームへ戻る" : "ホームへ戻る"}</button>`);
+    const folderId = recipeFolderId(brew.recipe);
+    if (folderId != null || !brew.recipe.sampleKey)
+      buttons.push(`<button type="button" data-act="leaveBrew">${active ? "やめて" : ""}${folderId != null ? "フォルダへ戻る" : "みんなのレシピ集へ戻る"}</button>`);
+  } else {
+    const unsaved = UNSAVED_FORM_KINDS.has(view.kind);
+    buttons.push(`<button type="button" data-act="home">${unsaved ? "保存せずにホームへ戻る" : "ホームへ戻る"}</button>`);
+    const target = view.returnTo;
+    // A folder always sits inside みんなのレシピ集.
+    if (view.kind === "folder")
+      buttons.push(`<button type="button" data-act="collection">みんなのレシピ集へ戻る</button>`);
+    else if (target && target.kind !== "list")
+      buttons.push(`<button type="button" data-act="back">${unsaved ? "保存せずに" : ""}${backLabel()}</button>`);
+  }
+  return `<nav class="topnav" aria-label="移動">${buttons.join("")}</nav>`;
 }
 function noticeHtml() {
   return notice ? `<p class="notice" role="status">${esc(notice)}</p>` : "";
@@ -8133,7 +8183,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.7";
+const APP_VERSION = "1.4.8";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8160,7 +8210,7 @@ function renderHowto() {
       <li>始まりの音（初期値はチリンチリン）: 開始を押した合図です。まだ注ぎません。</li>
       <li>「最初の指示は35まで。」（説明が詳しくのときは「最初の指示は35グラム。」）: 最初に注ぐ量を先に伝えます。ケトルを構えて待ちます。</li>
       <li>開始の合図（ピロリーン）: 声のすぐあとに鳴ります。ここがタイマーの0秒です。注ぎ始めます。説明が詳しくのときは、ここで「35グラム注いで。」と、注ぎ方の説明が続きます。</li>
-      <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、低く長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図と声」も選べます。</li>
+      <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、いつもの高さの長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図と声」も選べます。</li>
       <li>予告「次、75まで。」: 次の指示の5秒前です。ケトルを構えます。</li>
       <li>指示「75まで。」: スケールの表示が75になるまで注ぎます。数字は、それまでに注いだ合計です。</li>
       <li>落ち切りの音（ぴろぴろりーん）と「落ち切りです。」: お湯が落ち切る時刻です。ドリッパーを外す目安にしてください。</li>
@@ -8241,7 +8291,7 @@ function renderHowto() {
     <h3>表示と確認</h3>
     <ul>
       <li>使い方のモード: 標準（初期値）、説明つき、絵なし、声なしの4つです。説明つきでは、キャラクターや絵の様子も文字で読めます。声なしは自動で読み上げません。どのモードでも合図音で時間が分かります。</li>
-      <li>出力モード: 音声のみ、テキストのみ、両方（初期値）。テキストのみでは声を出さず、合図の音だけ鳴ります。</li>
+      <li>指示を読むのは: アプリの声（初期値）、VoiceOver、両方。アプリの声では、VoiceOverは指示を自動で読まないので、声が重なりません。VoiceOverを選ぶと、アプリは声を出さず、合図の音だけ鳴ります。</li>
       <li>振動: iPhoneのSafariなど、振動に対応していないブラウザでは、振動の選択肢は出ません。</li>
     </ul>
     <h3>キャラクターと文字の見やすさ</h3>
@@ -8276,7 +8326,7 @@ function renderHowto() {
 
     <h2>困ったとき</h2>
     <ul>
-      <li>声が出ない: 出力モードが「テキストのみ」、または使い方のモードが「声なし」になっていないか確かめます。iPhoneの音量と消音モードも確かめてください。</li>
+      <li>声が出ない: 「指示を読むのは」が「VoiceOver」、または使い方のモードが「声なし」になっていないか確かめます。iPhoneの音量と消音モードも確かめてください。</li>
       <li>10秒ごとの合図が鳴らない: 設定の「10秒ごとの合図」が「音」か「音と振動」になっているか確かめます。</li>
       <li>指示が少し遅れて聞こえる: 合図と重ならないよう、わざと1秒ほど遅らせています。</li>
 
@@ -8285,6 +8335,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.8: どの画面でも、いちばん上に「ホームへ戻る」と1つ前へ戻るボタンを置きました。1分ごとの合図を、いつもの高さにしました。指示を読むのを、初期値でアプリの声だけにしました。</li>
       <li>1.4.7: 説明が詳しくのとき、始まりは「最初の指示は35グラム。」と短く言い、ピロリーンのあとに注ぎ方を言うようにしました。声と開始の合図の間を詰め、数字が伸びないようにしました。クイズは答えるとすぐに結果と解説の画面になり、不正解のときはブーと鳴ります。</li>
       <li>1.4.6: 市販のドリップバッグに、セブンプレミアム、ファミリーマート、ローソン、無印良品、トップバリュを足しました。</li>
       <li>1.4.5: 「詳しく」の読み上げで、数字の「2」と「5」が伸びないようにしました。5秒前の予告を短くして、注ぐ指示が遅れないようにしました。注ぐときは量を先に言います。</li>
@@ -10574,7 +10625,7 @@ function renderSettings() {
         ${optionsHtml(Object.entries(SIGNAL_MODE_LABEL).filter(([k]) => vibrationSupported() || k === "sound" || k === "none"),
           vibrationSupported() ? s.signalMode : (s.signalMode === "none" ? "none" : "sound"))}
       </select></p>
-      <p class="setting-note">※初期値は音です。10秒で1回、20秒で2回と増え、分が変わると低い音が1回。分が進むほど高くなり、落ち切りまで鳴ります。</p>
+      <p class="setting-note">※初期値は音です。10秒で1回、20秒で2回と増え、30秒だけ少し低い音。分が変わると長い音が1回。分が進むほど高くなり、落ち切りまで鳴ります。</p>
       <p class="setting-label"><label for="tickTimbre">合図の音色</label></p>
       <p>
       <select id="tickTimbre" name="tickTimbre">
@@ -10683,12 +10734,12 @@ function renderSettings() {
         ${optionsHtml(Object.entries(USAGE_MODE_LABEL), usageModeOf(s))}
       </select></p>
       <p class="setting-note">※標準（初期値）: 絵、声、合図。説明つき: 標準に加えて、絵の様子や操作の案内も文字で読めます。絵なし: 絵を出さず、文字、声、合図。声なし: 自動では読み上げず、絵と合図だけ。どのモードでも合図音が鳴ります。</p>
-      <p class="setting-label"><label for="outputMode">出力モード</label></p>
+      <p class="setting-label"><label for="outputMode">指示を読むのは</label></p>
       <p>
       <select id="outputMode" name="outputMode">
-        ${optionsHtml([["voice", "音声のみ"], ["text", "テキストのみ"], ["both", "両方"]], s.outputMode)}
+        ${optionsHtml([["voice", "アプリの声"], ["text", "VoiceOver"], ["both", "両方"]], s.outputMode)}
       </select></p>
-      <p class="setting-note">※初期値は両方です。音声のみはVoiceOverへの自動通知なし。テキストのみでも合図音は鳴ります。「声なし」モードではテキストのみです。</p>
+      <p class="setting-note">※初期値はアプリの声です。アプリの声: アプリが読み上げ、VoiceOverは自動では読みません。画面を消しても、ほかのアプリを開いても声が出ます。指示の文字は画面に出ているので、VoiceOverで読みたいときはいつでも読めます。VoiceOver: アプリは読み上げず、指示が変わるとVoiceOverが自動で読みます。画面を消すと読まれません。両方: アプリの声とVoiceOverが重なります。VoiceOverが話している間、iPhoneはアプリの音を小さくするので、声や合図が聞き取りにくくなることがあります。どれを選んでも合図音は鳴ります。「声なし」モードではVoiceOverになります。</p>
       </div>
       <div class="settings-group">
       <h2>キャラクター</h2>
@@ -10755,7 +10806,7 @@ function renderSettings() {
       // The reader's own choice (音声のみ / テキストのみ / 両方);
       // image-only display always means text output.
       outputMode: displayMode === "image" ? "text"
-        : ["voice", "text", "both"].includes(fd.get("outputMode")) ? fd.get("outputMode") : "both",
+        : ["voice", "text", "both"].includes(fd.get("outputMode")) ? fd.get("outputMode") : "voice",
       rate: snapRate(parseFloat(fd.get("rate"))),
       voiceStyle: fd.get("voiceStyle"),
       voiceCueOn: fd.get("voiceCue") === "on",
@@ -12823,6 +12874,21 @@ function renderBrew() {
 function renderBrewButtons() {
   const wrap = document.getElementById("brewButtons");
   if (!wrap || !brew) return;
+  // The top navigation row says 「タイマーをやめて」 while the timer
+  // is on; its labels follow the status without moving focus.
+  const nav = app.querySelector(".topnav");
+  if (nav) {
+    const fresh = document.createElement("div");
+    fresh.innerHTML = topNavHtml();
+    const newNav = fresh.firstElementChild;
+    if (newNav && newNav.innerHTML !== nav.innerHTML) {
+      const oldButtons = nav.querySelectorAll("button");
+      const newButtons = newNav.querySelectorAll("button");
+      if (oldButtons.length === newButtons.length)
+        oldButtons.forEach((b, i) => { b.textContent = newButtons[i].textContent; });
+      else nav.innerHTML = newNav.innerHTML;
+    }
+  }
   // The scale controls and その他の操作 depend on the brew status
   // (both lock while the timer runs). They are rendered once with
   // the screen, so refresh them whenever the status changes;
@@ -14789,6 +14855,19 @@ app.addEventListener("click", (ev) => {
         quizState.answered = null;
         render(true);
       }
+      break;
+    }
+    case "home": {
+      if (view.kind === "brew" && brew) {
+        if (brew.startTimeout) clearTimeout(brew.startTimeout);
+        if (brew.introTimeout) clearTimeout(brew.introTimeout);
+        stopTicking(); cancelScheduled(); stopSpeech(); stopKeepAlive();
+        if (brew.status === "running" || brew.status === "paused") persistBrew({ left: true });
+        brew = null;
+      }
+      notice = "";
+      view = { kind: "list" };
+      render(true);
       break;
     }
     case "leaveBrew": {
