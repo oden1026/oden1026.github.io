@@ -155,14 +155,14 @@ legend.setting-legend{font-weight:800;font-size:1.05em;padding:0 8px}
 .try-grid button{padding:10px 8px}
 .big{font-size:1.7em;font-weight:800;line-height:1.5}
 .recipe-choice{width:100%;text-align:left;padding:18px 20px;margin:6px 0}
-.recipe-heading{margin:12px 0 6px}
+.recipe-heading{margin:12px 0 6px;font-size:1.1em}
 .recipe-heading .recipe-choice{margin:0}
 .filter-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px}
 .filter-row button{padding:10px 8px;font-size:.92em}
 .filter-row button[aria-pressed="true"],.scale-row button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 @media (min-width:640px){.filter-row{grid-template-columns:1fr 1fr 1fr}}
 .folder-heading{margin:20px 0 6px;font-size:1.25em}
-.collection-heading{margin:12px 0 6px}
+.collection-heading{margin:12px 0 6px;font-size:1.1em}
 .collection-choice{width:100%;text-align:left;padding:20px 22px;border-radius:24px}
 .collection-choice .recipe-name{font-size:1.45em}
 .filter-picker{margin:8px 0 2px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px}
@@ -430,7 +430,9 @@ dd{margin:2px 0 0 1em}
 // (a little faster than the old 1.8x default); a rate already saved
 // by an existing user is kept as-is and never overwritten by this default.
 const RATE_OPTIONS = [0.8, 1.0, 1.2, 1.4, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2, 3.5];
-const DEFAULT_RATE = 2.0;
+// 1.2 (2026-12-21): easy to follow for anyone on first use; people
+// used to fast speech can raise it in settings.
+const DEFAULT_RATE = 1.2;
 // Reading-voice styles. The instruction voice is NOT the device's
 // speech synthesis: on iPhone that is Kyoko only, the same family as
 // VoiceOver, and pitch tweaks there barely separate the styles. So the
@@ -457,7 +459,7 @@ const DEFAULT_RATE = 2.0;
 // the two tastes are easy to tell apart without either leaving a
 // natural human pitch.
 const VOICE_STYLE_DEFS = [
-    { id: "standard", label: "女性・落ち着いた声（初期値）", shortLabel: "女性・落ち着いた", recorded: "female", detune: -80, pitch: 0.94, rateFactor: 0.96, volume: 1.0, character: "録音の女性の声で、落ち着いたテイストで読みます。", cueLabel: "柔らかい1音", cue: [[880, 0, 0.18, 0.12, "sine"]] },
+    { id: "standard", label: "女性・落ち着いた声", shortLabel: "女性・落ち着いた", recorded: "female", detune: -80, pitch: 0.94, rateFactor: 0.96, volume: 1.0, character: "録音の女性の声で、落ち着いたテイストで読みます。", cueLabel: "柔らかい1音", cue: [[880, 0, 0.18, 0.12, "sine"]] },
     { id: "male", label: "男性・落ち着いた声", shortLabel: "男性・落ち着いた", recorded: "male", detune: -40, pitch: 0.9, rateFactor: 0.96, volume: 1.0, character: "録音の男性の声で、落ち着いたテイストで読みます。", cueLabel: "低い1音", cue: [[392, 0, 0.2, 0.16, "triangle"]] },
     { id: "female", label: "女性・明るい声", shortLabel: "女性・明るい", recorded: "female", detune: 120, pitch: 1.08, rateFactor: 1.08, volume: 1.0, character: "録音の女性の声を高めに、明るいテイストで読みます。", cueLabel: "軽いチャイム2音", cue: [[1318, 0, 0.12, 0.13, "sine"], [1760, 0.12, 0.18, 0.13, "sine"]] },
     { id: "maleBright", label: "男性・明るい声", shortLabel: "男性・明るい", recorded: "male", detune: 160, pitch: 1.02, rateFactor: 1.08, volume: 1.0, character: "録音の男性の声を高めに、明るいテイストで読みます。", cueLabel: "明るい2音", cue: [[659, 0, 0.12, 0.14, "triangle"], [880, 0.12, 0.18, 0.14, "triangle"]] },
@@ -499,15 +501,15 @@ const OUTPUT_LABEL = {
     both: "両方",
 };
 const COMMENT_MODE_LABEL = {
-    none: "なし（初期値）",
-    fun: "楽しい一言と豆知識",
-    beginner: "淹れ方の解説",
-    both: "両方（解説を優先）",
+    none: "なし",
+    fun: "楽しい一言",
+    beginner: "解説",
+    both: "両方",
 };
 const COMMENT_FREQUENCY_LABEL = {
-    frequent: "多め（10〜20秒に1回）",
-    normal: "普通（初期値、30〜40秒に1回）",
-    sparing: "控えめ（約1分に1回）",
+    frequent: "多め",
+    normal: "普通",
+    sparing: "控えめ",
 };
 // Start / closing sound labels and descriptions live in the sound catalogs
 // (START_SOUND_DEFS / CLOSING_SOUND_DEFS) next to their synthesis code.
@@ -1823,7 +1825,7 @@ const TICK_MINUTE_PROFILES = [
 // a faint high partial, ベル風 adds the bell's inharmonic partials, and
 // やわらか is a lower, quieter triangle.
 const TICK_TIMBRES = {
-    standard: { label: "標準（初期値）" },
+    standard: { label: "標準" },
     marimba: { label: "木琴風", type: "sine", volume: 1.1, partials: [[4, 0.22], [9.9, 0.05]], pitch: 0.75 },
     bell: { label: "ベル風", type: "sine", volume: 0.9, partials: [[2.76, 0.3], [5.4, 0.12]], pitch: 1 },
     soft: { label: "やわらか", type: "triangle", volume: 0.8, partials: [], pitch: 0.8 },
@@ -2314,7 +2316,7 @@ function scheduleApplause(ctx, delay, registry) {
 const START_SOUND_DEFS = [
     {
         id: "doorbell",
-        label: "カフェのドアベル（チリンチリン、初期値）",
+        label: "カフェのドアベル",
         description: "カフェのドアの「チリンチリン」。（初期値）",
         durationSec: 0.75,
         schedule: (ctx, delay, registry) => {
@@ -2375,7 +2377,7 @@ const START_SOUND_DEFS = [
     },
     {
         id: "kissatenBell",
-        label: "喫茶店のドアベル（カランカラン）",
+        label: "喫茶店のドアベル",
         description: "昔ながらの喫茶店のドアベル。低めで重い「カラン、カラン」という音です。",
         durationSec: 1.05,
         schedule: scheduleKissatenBell,
@@ -2412,7 +2414,7 @@ const START_SOUND_DEFS = [
 const CLOSING_SOUND_DEFS = [
     {
         id: "piano",
-        label: "ピアノ（初期値）",
+        label: "ピアノ",
         description: "学校の挨拶のピアノ風。3回目は長く余韻を残します。（初期値）",
         durationSec: 8.5,
         schedule: (ctx, delay, registry) => {
@@ -2425,8 +2427,8 @@ const CLOSING_SOUND_DEFS = [
     },
     {
         id: "pianoG7",
-        label: "ピアノ（Gセブンス）",
-        description: "2回目だけ少し緊張感のある響きになります。",
+        label: "ピアノ2",
+        description: "ピアノと同じ流れで、2回目だけ少し緊張感のある響き（Gセブンス）になります。",
         durationSec: 8.5,
         schedule: (ctx, delay, registry) => {
             for (const chord of closingChords("pianoG7")) {
@@ -3348,7 +3350,7 @@ function vibrate(pattern) {
 // unavailable the signal automatically falls back to sound (the settings
 // screen says so in text).
 const SIGNAL_MODE_LABEL = {
-    sound: "音（初期値）",
+    sound: "音",
     vibrate: "振動",
     both: "音と振動",
     none: "なし",
@@ -3699,7 +3701,23 @@ const FOOD_SAMPLE_FOLDER_NAME = "フード・お菓子サンプル";
 // source named in each memo. The one-time migration only adds what is
 // missing; deleting any of them afterwards stays deleted.
 const BARISTA_V8_KEY = "coffee-recipe-timer-shared-barista-v8";
-const BARISTA_FOLDER_NAME = "有名バリスタ";
+// v14 (2026-12-21): like the samples, until the owner has asked the
+// people whose methods these follow, the folder and its recipes carry
+// no person's name. OLD_* names are kept only to find what older
+// versions saved; the v14 migration renames them.
+const BARISTA_FOLDER_NAME = "いろいろな淹れ方";
+const OLD_BARISTA_FOLDER_NAME = "有名バリスタ";
+const BARISTA_NAMES_V14_KEY = "coffee-recipe-timer-shared-barista-names-v14";
+const BARISTA_OLD_NAMES = {
+  "barista-1": "ジェームズ・ホフマンさんのV60",
+  "barista-2": "粕谷哲さんの4:6メソッド（甘さ寄り）",
+  "barista-3": "ジェームズ・ホフマンさんのフレンチプレス",
+};
+const BARISTA_OLD_MEMOS = {
+  "barista-1": "出典: ジェームズ・ホフマンさん（2007年ワールドバリスタチャンピオン）が動画「The Ultimate V60 Technique」で紹介した方法。豆30グラムにお湯500グラム。蒸らしは豆の2倍の60グラムでドリッパーを回して混ぜ、45秒から1分15秒までに累計300グラム、1分45秒までに累計500グラムまで注ぎます。最後にスプーンで軽くかき混ぜ、ドリッパーを回して、3分30秒ごろの落ち切りが目安です。湯温は熱めが前提の方法です。苦く感じたら湯温を少し下げて試してください。",
+  "barista-2": "出典: 粕谷哲さんの4:6メソッドの調整例。前半40パーセントの注ぎ分けを、1投目50グラム、2投目70グラムにすると甘さ寄りになります。後半60パーセントは60グラムずつ3回で濃さを調整します。",
+  "barista-3": "出典: ジェームズ・ホフマンさんが動画「The Ultimate French Press Technique」で紹介した方法。豆30グラムにお湯500グラムを一度に注ぎ、4分待って表面の層をスプーンで崩し、浮いた泡を取り除きます。その後さらに5分以上待ってから、プランジャーを液面のすぐ下までだけ下げ、そっと注ぎます。待ち時間は長めでも大丈夫です。湯温は熱めが前提の方法です。",
+};
 // v9: Notion sync (2026-12-18). The coffee collection in Notion holds
 // 16 entries: the 11 recipes already here, 2 incomplete ones still
 // skipped, a grind memo, a writing rule, and 1 new recipe (the
@@ -3713,8 +3731,17 @@ const NOTION_SYNC_V10_KEY = "coffee-recipe-timer-shared-notion-sync-v10";
 // Drip-bag collection (2026-12-21); see dripBagRecipes().
 const DRIPBAG_V11_KEY = "coffee-recipe-timer-shared-dripbag-v11";
 const DRIPBAG_FOLDER_NAME = "市販のドリップバッグ";
-const DRIPBAG_TEMP_NOTE = "湯温: 公式の指定は「熱湯」や「よく沸かしたお湯」で、何度という数字はありません。一般には90〜95度が目安とされます。";
-const DRIPBAG_SPLIT_NOTE = "手順の注ぎ分け（蒸らしの量と、2回目、3回目の区切り）は、公式の合計量をもとにしたアプリの目安です。スケールがなければ、声の合図の時刻に合わせて、少しずつ注げば大丈夫です。";
+const DRIPBAG_TEMP_NOTE = "湯温の目安は90〜95度です。";
+const DRIPBAG_SPLIT_NOTE = "1回ごとの量は目安です。";
+// v13 (2026-12-21): the drip-bag memos and two notes were shortened.
+// Drip-bag recipes saved before that still hold the long notes; the
+// v13 migration swaps them (only these exact sentences, only in the
+// built-in drip-bag recipes).
+const DRIPBAG_MEMO_FIXES_V13 = [
+  ["湯温: 公式の指定は「熱湯」や「よく沸かしたお湯」で、何度という数字はありません。一般には90〜95度が目安とされます。", "湯温の目安は90〜95度です。"],
+  ["手順の注ぎ分け（蒸らしの量と、2回目、3回目の区切り）は、公式の合計量をもとにしたアプリの目安です。スケールがなければ、声の合図の時刻に合わせて、少しずつ注げば大丈夫です。", "1回ごとの量は目安です。"],
+];
+const DRIPBAG_MEMO_V13_KEY = "coffee-recipe-timer-shared-dripbag-memo-v13";
 const RECIPE_CATEGORY_LABEL = {
   coffee: "コーヒー",
   tea: "ティー",
@@ -5018,7 +5045,7 @@ function foodSampleRecipes(startId, folderId) {
        [600, "フライパンにバターを溶かし、パンを焼き始める"],
        [780, "裏返して、もう片面を焼く"]]],
     ["チーズトーストアレンジ（サンプル）", "food", null, "食パン1枚分",
-      "材料: 食パン1枚、とろけるチーズ1枚、はちみつ少々、黒こしょう少々。チーズをのせて焼き、仕上げにはちみつと黒こしょう。甘じょっぱい味です。合う飲み物: 粕谷哲さんの4:6メソッドの甘さ寄り、ブレックファスト・アールグレイ。忙しい朝の簡単アレンジ。",
+      "材料: 食パン1枚、とろけるチーズ1枚、はちみつ少々、黒こしょう少々。チーズをのせて焼き、仕上げにはちみつと黒こしょう。甘じょっぱい味です。合う飲み物: 4:6の注ぎ分け（甘さ寄り）、ブレックファスト・アールグレイ。忙しい朝の簡単アレンジ。",
       240,
       [[0, "食パンにとろけるチーズをのせ、トースターに入れて焼き始める"],
        [180, "焼き色を確認する。仕上げにはちみつと黒こしょう"]]],
@@ -5044,24 +5071,23 @@ function foodSampleRecipes(startId, folderId) {
     })),
   }));
 }
-// Famous-barista recipes, added a few at a time. Each memo names its
-// source; only recipes whose amounts and timings could be confirmed
-// from the barista's own published method are included. They live in
-// their own folder, separate from KT coffee.
+// Recipes following well-known published methods (the いろいろな淹れ方
+// folder, separate from KT coffee). Since v14 they carry no person's
+// name; see BARISTA_OLD_NAMES.
 function baristaRecipes(startId, folderId) {
   const data = [
-    ["ジェームズ・ホフマンさんのV60", 30, 100, 500, "中細挽き",
-      "出典: ジェームズ・ホフマンさん（2007年ワールドバリスタチャンピオン）が動画「The Ultimate V60 Technique」で紹介した方法。豆30グラムにお湯500グラム。蒸らしは豆の2倍の60グラムでドリッパーを回して混ぜ、45秒から1分15秒までに累計300グラム、1分45秒までに累計500グラムまで注ぎます。最後にスプーンで軽くかき混ぜ、ドリッパーを回して、3分30秒ごろの落ち切りが目安です。湯温は熱めが前提の方法です。苦く感じたら湯温を少し下げて試してください。",
+    ["V60の淹れ方の例", 30, 100, 500, "中細挽き",
+      "豆30グラムにお湯500グラム。蒸らしは豆の2倍の60グラムで、ドリッパーを回して混ぜます。45秒から1分15秒までに累計300グラム、1分45秒までに累計500グラムまで注ぎます。最後にスプーンで軽くかき混ぜ、ドリッパーを回して、3分30秒ごろの落ち切りが目安です。湯温は熱めが前提の方法です。苦く感じたら湯温を少し下げて試してください。",
       210,
       [[0, 60, "お湯を注いだら、ドリッパーを回して粉とお湯を混ぜる"],
        [45, 240, "1分15秒までに累計300グラムまで注ぐ"],
        [75, 200, "1分45秒までに累計500グラムまで、少しゆっくり注ぐ。注ぎ終わったらスプーンで軽くかき混ぜ、ドリッパーを回す"]]],
-    ["粕谷哲さんの4:6メソッド（甘さ寄り）", 20, 92, 300, "粗挽き",
-      "出典: 粕谷哲さんの4:6メソッドの調整例。前半40パーセントの注ぎ分けを、1投目50グラム、2投目70グラムにすると甘さ寄りになります。後半60パーセントは60グラムずつ3回で濃さを調整します。",
+    ["4:6の注ぎ分け（甘さ寄り）", 20, 92, 300, "粗挽き",
+      "お湯を前半40パーセントと後半60パーセントに分けて注ぐ方法の調整例です。前半を1投目50グラム、2投目70グラムにすると甘さ寄りになります。後半は60グラムずつ3回で、濃さを調整します。",
       210,
       [[0, 50, ""], [45, 70, ""], [90, 60, ""], [130, 60, ""], [160, 60, ""]]],
-    ["ジェームズ・ホフマンさんのフレンチプレス", 30, 100, 500, "中粗挽き",
-      "出典: ジェームズ・ホフマンさんが動画「The Ultimate French Press Technique」で紹介した方法。豆30グラムにお湯500グラムを一度に注ぎ、4分待って表面の層をスプーンで崩し、浮いた泡を取り除きます。その後さらに5分以上待ってから、プランジャーを液面のすぐ下までだけ下げ、そっと注ぎます。待ち時間は長めでも大丈夫です。湯温は熱めが前提の方法です。",
+    ["フレンチプレスの淹れ方の例", 30, 100, 500, "中粗挽き",
+      "豆30グラムにお湯500グラムを一度に注ぎ、4分待って表面の層をスプーンで崩し、浮いた泡を取り除きます。その後さらに5分以上待ってから、プランジャーを液面のすぐ下までだけ下げ、そっと注ぎます。待ち時間は長めでも大丈夫です。湯温は熱めが前提の方法です。",
       570,
       [[0, 500, "お湯を一度に注ぐ"],
        [240, null, "表面の層をスプーンで崩し、浮いた泡を取り除く"],
@@ -5233,6 +5259,8 @@ function loadRecipes() {
         let migratedV10 = false;
         let migratedV11 = false;
         let migratedV12 = false;
+        let migratedV13 = false;
+        let migratedV14 = false;
         try {
           migratedV2 = localStorage.getItem(SAMPLES_MIGRATED_KEY) === "1";
           migratedV3 = localStorage.getItem(SAMPLES_V3_KEY) === "1";
@@ -5245,6 +5273,8 @@ function loadRecipes() {
           migratedV10 = localStorage.getItem(NOTION_SYNC_V10_KEY) === "1";
           migratedV11 = localStorage.getItem(DRIPBAG_V11_KEY) === "1";
           migratedV12 = localStorage.getItem(SAMPLE_NAMES_V12_KEY) === "1";
+          migratedV13 = localStorage.getItem(DRIPBAG_MEMO_V13_KEY) === "1";
+          migratedV14 = localStorage.getItem(BARISTA_NAMES_V14_KEY) === "1";
         } catch (e) {}
         if (!migratedV3) {
           // One-time correction of the built-in samples: drop the old
@@ -5384,7 +5414,7 @@ function loadRecipes() {
           // folder with the first recipes, each memo naming its
           // source. Nothing the visitor saved is deleted or moved,
           // and after this, deleting any of them stays deleted.
-          const barista = ensureFolder(BARISTA_FOLDER_NAME);
+          const barista = folders.find((f) => f.name === OLD_BARISTA_FOLDER_NAME) || ensureFolder(BARISTA_FOLDER_NAME);
           const haveCatalog = new Set(list.map((r) => r && r.catalogKey).filter(Boolean));
           const names = new Set(list.map((r) => r && r.name));
           let next = list.reduce((m, x) => Math.max(m, (x && x.id) || 0), 0) + 1;
@@ -5484,6 +5514,52 @@ function loadRecipes() {
             localStorage.setItem(SAMPLE_NAMES_V12_KEY, "1");
           } catch (e) {}
         }
+        if (!migratedV13) {
+          // One-time (2026-12-21): shorter notes in the built-in
+          // drip-bag memos. Nothing else is touched.
+          list = list.map((r) => {
+            if (!r || !String(r.catalogKey || "").startsWith("dripbag-") || typeof r.memo !== "string") return r;
+            if (!DRIPBAG_MEMO_FIXES_V13.some(([from]) => r.memo.includes(from))) return r;
+            const changed = Object.assign({}, r);
+            DRIPBAG_MEMO_FIXES_V13.forEach(([from, to]) => { changed.memo = changed.memo.split(from).join(to); });
+            return changed;
+          });
+          try {
+            localStorage.setItem(RECIPES_KEY, JSON.stringify(list));
+            localStorage.setItem(DRIPBAG_MEMO_V13_KEY, "1");
+          } catch (e) {}
+        }
+        if (!migratedV14) {
+          // One-time (2026-12-21): take the people's names off the
+          // built-in barista folder and its three recipes. Only a name
+          // or memo still exactly as shipped is changed, so anything
+          // the visitor edited or renamed is kept as it is.
+          const fresh = baristaRecipes(0, null);
+          list = list.map((r) => {
+            const key = r && r.catalogKey;
+            if (!key || !BARISTA_OLD_NAMES[key]) return r;
+            const template = fresh.find((t) => t.catalogKey === key);
+            if (!template) return r;
+            const changed = Object.assign({}, r);
+            if (changed.name === BARISTA_OLD_NAMES[key]) changed.name = template.name;
+            if (changed.memo === BARISTA_OLD_MEMOS[key]) changed.memo = template.memo;
+            return changed;
+          }).map((r) => {
+            // The cheese-toast sample memo pointed at the old name.
+            const from = "合う飲み物: 粕谷哲さんの4:6メソッドの甘さ寄り、";
+            if (!r || !isBuiltInRecipe(r) || typeof r.memo !== "string" || !r.memo.includes(from)) return r;
+            return Object.assign({}, r, { memo: r.memo.split(from).join("合う飲み物: 4:6の注ぎ分け（甘さ寄り）、") });
+          });
+          const oldFolder = folders.find((f) => f.name === OLD_BARISTA_FOLDER_NAME);
+          if (oldFolder && !folders.some((f) => f.name === BARISTA_FOLDER_NAME)) {
+            folders = folders.map((f) => f.id === oldFolder.id ? Object.assign({}, f, { name: BARISTA_FOLDER_NAME }) : f);
+            saveFolders();
+          }
+          try {
+            localStorage.setItem(RECIPES_KEY, JSON.stringify(list));
+            localStorage.setItem(BARISTA_NAMES_V14_KEY, "1");
+          } catch (e) {}
+        }
         // Drop anything that is not a recipe object and repair
         // duplicate/missing ids, so damaged stored data can never
         // blank the whole app.
@@ -5530,6 +5606,8 @@ function loadRecipes() {
     localStorage.setItem(NOTION_SYNC_V10_KEY, "1");
     localStorage.setItem(DRIPBAG_V11_KEY, "1");
     localStorage.setItem(SAMPLE_NAMES_V12_KEY, "1");
+    localStorage.setItem(DRIPBAG_MEMO_V13_KEY, "1");
+    localStorage.setItem(BARISTA_NAMES_V14_KEY, "1");
   } catch (e) {}
   return seeded;
 }
@@ -5691,18 +5769,30 @@ function recipeDisplayName(r) {
 function isBuiltInRecipe(r) {
   return !!(r && (r.sampleKey || r.ownerKey || r.teaKey || r.catalogKey));
 }
-// One recipe in a list: just the title as heading and button
-// (pressing it opens the recipe screen with the start button right
-// at the top). Edit / duplicate / export / delete live in that
-// screen's その他の操作, so the list stays a clean run of headings
-// that VoiceOver heading jumps can skim. `level` keeps the heading
-// hierarchy correct in each screen (h3 for samples under レシピ一覧
-// and inside a folder, h4 under フォルダなし).
-function recipeItemHtml(r, level) {
+// One recipe in a list: a button only, not a heading (2026-12-21, the
+// owner's rule: headings for the big sections, buttons for each item,
+// so a VoiceOver heading jump never lands on a single recipe).
+// Pressing it opens the recipe screen with the start button right at
+// the top; edit / duplicate / export / delete live in that screen's
+// その他の操作. The level argument is no longer used.
+function recipeItemHtml(r) {
   return `
-    <section>
-      <h${level} class="recipe-heading"><button type="button" class="primary recipe-choice" data-act="brew" data-id="${r.id}"><span class="recipe-name">${esc(recipeDisplayName(r))}</span><span class="recipe-meta">${esc(recipeSummary(r, settings.instructionStyle, recipeFilter === "all"))}</span></button></h${level}>
-    </section>`;
+    <p class="recipe-heading"><button type="button" class="primary recipe-choice" data-act="brew" data-id="${r.id}"><span class="recipe-name">${esc(recipeDisplayName(r))}</span><span class="recipe-meta">${esc(recipeSummary(r, settings.instructionStyle, recipeFilter === "all"))}</span></button></p>`;
+}
+// Label for a screen's data-act="back" button, named after where it
+// really leads (view.returnTo): the top screen is ホーム; a deeper
+// place says which screen it goes back to.
+function backLabel() {
+  const target = view && view.returnTo;
+  const kind = target ? target.kind : "list";
+  if (kind === "collection") return "みんなのレシピ集へ戻る";
+  if (kind === "folder") return "フォルダへ戻る";
+  if (kind === "brew") return "レシピの画面へ戻る";
+  if (kind === "settings") return "設定へ戻る";
+  if (kind === "titles") return "わたしの称号へ戻る";
+  if (kind === "publicList") return "みんなが公開したレシピへ戻る";
+  if (kind === "list") return "ホームへ戻る";
+  return "前の画面へ戻る";
 }
 // The その他の操作 section on an opened recipe's screen: duplicate
 // and export for every recipe, edit and delete only for the
@@ -5718,7 +5808,7 @@ function recipeOperationsHtml(r) {
     ${builtIn
       ? "<p>最初から入っているレシピは、編集と削除ができません。自分用に変えたいときは、複製して自分のレシピとして保存してください。複製したレシピは自由に編集できます。</p>"
       : "<p>自分で追加したレシピです。編集と削除ができます。</p>"}
-    ${!builtIn && activePublicPostsOf(r.id).length ? "<p>このレシピは「みんなに公開」しています。削除すると、みんなへの公開も取り下げます。削除せずに取り下げたいときは、「みんなが公開したレシピ」の画面で取り下げます。</p>" : ""}
+    ${!builtIn && activePublicPostsOf(r.id).length ? "<p>このレシピは「みんなに公開」しています。削除すると、公開も取り下げます。</p>" : ""}
     <div class="row recipe-actions">
       ${builtIn ? "" : `<button type="button" data-act="edit" data-id="${r.id}">編集</button>`}
       <button type="button" data-act="duplicate" data-id="${r.id}">複製する</button>
@@ -5747,18 +5837,15 @@ function folderActionsHtml(f) {
         <button type="button" data-act="deleteFolder" data-id="${f.id}">削除</button>
       </div>`;
 }
-// One folder in みんなのレシピ集: the name as heading and button,
-// with that folder's recipes listed right under it, so a recipe
-// can be opened directly without opening the folder first (two
-// taps from the top to the timer screen, the third starts it).
-// The folder button itself opens the folder screen, where rename /
-// delete live in フォルダの管理.
-function folderItemHtml(f, level) {
+// One folder in みんなのレシピ集: the folder name is a plain heading
+// (the big move), its recipes follow as buttons, and one button at
+// the end opens the folder screen (new recipe in it, rename, delete).
+function folderItemHtml(f, items) {
   const count = folderRecipeCount(f.id);
   return `
-    <section>
-      <h${level || 3} class="folder-heading"><button type="button" class="recipe-choice folder-choice" data-act="openFolder" data-id="${f.id}"><span class="recipe-name">${esc(f.name)}</span><span class="recipe-meta">${count}件</span></button></h${level || 3}>
-    </section>`;
+    <h2>${esc(f.name)}（${count}件）</h2>
+    ${items.length ? items.map((r) => recipeItemHtml(r)).join("") : "<p>このフォルダのレシピはまだありません。</p>"}
+    <p><button type="button" data-act="openFolder" data-id="${f.id}">「${esc(f.name)}」フォルダを開く</button></p>`;
 }
 // Folder picker for the recipe form and the import screen. フォルダなし
 // is always available.
@@ -5815,10 +5902,10 @@ function renderList() {
     ${imageShown() ? welcomeStageHtml() : ""}
     ${noticeHtml()}
     <div class="howto-top-row"><button type="button" class="small-button" data-act="howto">このアプリの使い方</button></div>
-    <h2 class="recipe-list-title">レシピ</h2>
+    <h2 class="recipe-list-title">レシピ一覧</h2>
     ${recipeFilterHtml()}
-    <h3 class="collection-heading"><button type="button" class="primary collection-choice" data-act="collection"><span class="recipe-name">みんなのレシピ集</span><span class="recipe-meta">登録した人たちのフォルダとレシピ（${folders.length}つのフォルダ・${collectionCount}件）${recipeFilter === "all" ? "" : `。今は${RECIPE_FILTER_LABEL[recipeFilter]}だけを数えています`}</span></button></h3>
-    ${samples.length ? samples.map((r) => recipeItemHtml(r, 3)).join("") : `<p>${RECIPE_FILTER_LABEL[recipeFilter]}のサンプルはありません。「表示する種類」で「すべてのレシピ」を選ぶと、サンプルが見えます。</p>`}
+    <p class="collection-heading"><button type="button" class="primary collection-choice" data-act="collection"><span class="recipe-name">みんなのレシピ集</span><span class="recipe-meta">登録した人たちのフォルダとレシピ（${folders.length}つのフォルダ・${collectionCount}件）${recipeFilter === "all" ? "" : `。今は${RECIPE_FILTER_LABEL[recipeFilter]}だけを数えています`}</span></button></p>
+    ${samples.length ? samples.map((r) => recipeItemHtml(r)).join("") : `<p>${RECIPE_FILTER_LABEL[recipeFilter]}のサンプルはありません。「表示する種類」で「すべてのレシピ」を選ぶと、サンプルが見えます。</p>`}
     ${(() => { const f = folders.find((x) => x.name === DRIPBAG_FOLDER_NAME); return f ? `<p><button type="button" data-act="openFolder" data-id="${f.id}">市販のドリップバッグのレシピ集</button></p>` : ""; })()}
     <div class="row">
       <button type="button" data-act="new">新しいレシピ</button>
@@ -5833,11 +5920,7 @@ function renderList() {
       <button type="button" data-act="zukan">身近なコーヒー図鑑</button>
       <button type="button" data-act="titles">わたしの称号</button>
     </div>
-    <p>レシピ名を押すとタイマー画面が開きます。編集・複製・書き出し・削除は、その画面の下の「その他の操作」にあります。最初から入っているレシピは複製すると自分用に編集できます。レシピと設定はこのブラウザに保存されます。</p>
-    <h2>Muse版から移ってきた人へ</h2>
-    <p>このアプリは、新しいアドレス https://oden1026.github.io/accessibility-coffee-timer/ に引っ越しました。Muse版のアイコンをホーム画面に置いている人は、新しいアドレスをSafariで開き、共有ボタンの「ホーム画面に追加」で、アイコンを追加し直してください。古いアイコンは削除してかまいません。</p>
-    <p>Muse版で作ったレシピ、記録、称号の杯数は、自動では移りません。Muse版の「設定」の下のほうにある「記録のバックアップ」で「バックアップを作る」を押してテキストをコピーし、こちらの「設定」の「バックアップから戻す」に貼り付けると引き継げます。</p>
-    <p>※iPhone（iOS 26以降。iOS 27も同じです）では、ホーム画面に追加したアイコンは、「ウェブアプリとして開く」がオンの初めの設定ではSafariとは別のアプリのように開き、保存データもSafariとは別になります。いつもホーム画面のアイコンから使う人は、アイコンから開いた画面でバックアップを戻してください。</p>`;
+    <p>レシピ名を押すとタイマー画面が開きます。編集・複製・書き出し・削除は、その画面の下の「その他の操作」にあります。</p>`;
 }
 // みんなのレシピ集: every person's folder in one place, with each
 // folder's recipes listed under its heading, plus the recipes in
@@ -5852,18 +5935,15 @@ function renderCollection() {
   app.innerHTML = `
     <h1 tabindex="-1">みんなのレシピ集</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p><button type="button" data-act="publicList">みんなが公開したレシピを見る（インターネットから読み込み）</button></p>
     ${recipeFilterHtml()}
-    <p>レシピ名を押すとタイマー画面へ進みます。フォルダ名を押すとフォルダ画面が開きます。${recipeFilter === "all" ? "" : `今は${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}</p>
-    ${visibleFolders.map((f) => {
-      const items = orderedRecipes(recipes.filter((r) => recipeFolderId(r) === f.id && matchesFilter(r)));
-      return folderItemHtml(f, 2) + (items.length
-        ? items.map((r) => recipeItemHtml(r, 3)).join("")
-        : "<p>このフォルダのレシピはまだありません。</p>");
-    }).join("")}
-    ${unfiled.length ? `<h2>フォルダなし</h2>${unfiled.map((r) => recipeItemHtml(r, 3)).join("")}` : ""}
+    <p>見出しはフォルダの名前です。レシピ名を押すとタイマー画面へ進みます。${recipeFilter === "all" ? "" : `今は${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}</p>
+    ${visibleFolders.map((f) => folderItemHtml(f,
+      orderedRecipes(recipes.filter((r) => recipeFolderId(r) === f.id && matchesFilter(r))))).join("")}
+    ${unfiled.length ? `<h2>フォルダなし</h2>${unfiled.map((r) => recipeItemHtml(r)).join("")}` : ""}
     ${!visibleFolders.length && !unfiled.length ? "<p>表示できるレシピはありません。</p>" : ""}
+    <h2>その他</h2>
     <div class="row">
       <button type="button" data-act="newFolder">新しいフォルダを作る</button>
       <button type="button" data-act="new">新しいレシピ</button>
@@ -5872,10 +5952,9 @@ function renderCollection() {
 }
 function dripBagIntroHtml() {
   return `<h2>このレシピ集について</h2>
-    <p>スーパーやコンビニ、カフェのお店で買えるドリップバッグを、メーカーの公式の淹れ方に合わせてタイマーにしました。袋の小さな文字を読まなくても、声と音の合図で淹れられます。</p>
-    <p>どのレシピも、メモに、公式の淹れ方、味の特徴、向いている人、よいところと気をつけたいところ、確かめたページをまとめています。レシピの画面の「準備」の見出しで読めます。</p>
-    <p>※2026年12月21日に、各社の公式ページで確かめた内容です。商品が変わることがあるので、袋の記載と違うときは袋を優先してください。どのメーカーも湯温は「熱湯」などの書き方で、何度という数字はないため、温度は入れていません。</p>
-    <p>※ドリップバッグの基本のコツは、「ドリップコーヒーについて」の「ドリップバッグの淹れ方」にもあります。</p>`;
+    <p>お店で買えるドリップバッグを、メーカーの公式の淹れ方に合わせてタイマーにしました。袋の小さな文字を読まなくても、声と音の合図で淹れられます。</p>
+    <p>味の特徴や、よいところと気をつけたいところは、レシピの画面の「準備」で読めます。</p>
+    <p>※袋の記載と違うときは、袋を優先してください。</p>`;
 }
 function renderFolder() {
   const folder = folderById(view.folderId);
@@ -5888,8 +5967,8 @@ function renderFolder() {
     ${folder.name === DRIPBAG_FOLDER_NAME ? dripBagIntroHtml() : ""}
     ${recipeFilterHtml()}
     <h2>レシピ一覧</h2>
-    <p>${recipeFilter === "all" ? "" : `${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}${items.length}件のレシピがあります。レシピの見出しボタンを押すとタイマー画面へ進み、すぐに開始できます。</p>
-    ${items.length ? items.map((r) => recipeItemHtml(r, 3)).join("") : "<p>表示できるレシピがありません。「表示する種類」で「すべてのレシピ」を選ぶと、フォルダの中身が全部見えます。</p>"}
+    <p>${recipeFilter === "all" ? "" : `${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}${items.length}件のレシピがあります。レシピ名を押すとタイマー画面へ進みます。</p>
+    ${items.length ? items.map((r) => recipeItemHtml(r)).join("") : "<p>表示できるレシピがありません。「表示する種類」で「すべてのレシピ」を選ぶと、フォルダの中身が全部見えます。</p>"}
     <h2>その他</h2>
     <div class="row">
       <button type="button" data-act="newInFolder" data-id="${folder.id}">このフォルダに新しいレシピを作る</button>
@@ -7776,7 +7855,7 @@ function renderQuiz() {
     app.innerHTML = `
     <h1 tabindex="-1">クイズモード</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p>コーヒーの4択クイズ、全${QUIZ_ALL.length}問。難易度かジャンルを選んで10問テストに挑戦してください。問題も選択肢の順番も毎回ランダムで、各問題にジャンルと難易度を表示します。</p>
     <p>自動では読み上げません。自分のペースでどうぞ。結果は8問以上で喜び、5〜7問で微笑み、4問でしょんぼり、3問以下はお怒りベアーです。満点だけ特別演出です。</p>
     ${spotIllustrationHtml("drink", true)}
@@ -7828,7 +7907,7 @@ function renderQuiz() {
     <div class="row">
       <button type="button" class="primary" data-act="quizStart" data-difficulty="${quizState.difficulty}" data-genre="${quizState.genre}">同じセットでもう一度挑戦する</button>
       <button type="button" data-act="quiz">クイズのセットを選び直す</button>
-      <button type="button" data-act="back">レシピ一覧へ戻る</button>
+      <button type="button" data-act="back">${backLabel()}</button>
     </div>`;
     return;
   }
@@ -7861,7 +7940,7 @@ function renderQuiz() {
     <div class="row">
       <button type="button" class="primary" data-act="quizNext">${quizState.index + 1 >= questions.length ? "結果を見る" : "次の問題"}</button>
     </div>` : ""}
-    <p><button type="button" data-act="back">クイズをやめてレシピ一覧へ戻る</button></p>`;
+    <p><button type="button" data-act="back">クイズをやめて${backLabel()}</button></p>`;
 }
 
 /* ---------- how to use this app ---------- */
@@ -7874,13 +7953,13 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.3";
+const APP_VERSION = "1.4";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
     <h1 tabindex="-1">このアプリの使い方</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p>コーヒーや紅茶を淹れるためのタイマーです。いつ、どこまで注ぐかを、声と音で教えます。</p>
     <p>※見出しごとに分かれています。補足には「※」を付けています。</p>
     ${spotIllustrationHtml("read", true)}
@@ -7888,7 +7967,7 @@ function renderHowto() {
     <h2>はじめての1杯</h2>
     <p>サンプルレシピ1を使った例です。用意するものは、ドリッパーとフィルター、サーバーかカップ、豆14グラム、92度くらいのお湯、スケールです。</p>
     <ol>
-      <li>トップの「レシピ」の中にある「サンプルレシピ1」を押します。タイマー画面が開きます。</li>
+      <li>トップの「レシピ一覧」の中にある「サンプルレシピ1」を押します。タイマー画面が開きます。</li>
       <li>「準備を聞く」で、豆の量、お湯の温度、注ぐ合計を確かめます。「抽出前チェックリストを開く」で、準備を1つずつ確かめることもできます。</li>
       <li>スケールにサーバーとドリッパーを載せ、粉を入れて、スケールを0に合わせます。</li>
       <li>ケトルを持てるようにしてから、「開始」を押します。</li>
@@ -7901,7 +7980,7 @@ function renderHowto() {
       <li>始まりの音（初期値はチリンチリン）: 開始を押した合図です。まだ注ぎません。</li>
       <li>「最初の指示は、35まで。」: 最初に注ぐ量を先に伝えます。ケトルを構えて待ちます。</li>
       <li>開始の合図（ピロリーン）: 開始を押してから約5秒後に鳴ります。ここがタイマーの0秒です。注ぎ始めます。</li>
-      <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、低く長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図を鳴らしてから声」も選べます。</li>
+      <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、低く長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図と声」も選べます。</li>
       <li>予告「次、75まで。」: 次の指示の5秒前です。ケトルを構えます。</li>
       <li>指示「75まで。」: スケールの表示が75になるまで注ぎます。数字は、それまでに注いだ合計です。</li>
       <li>落ち切りの音（ぴろぴろりーん）と「落ち切りです。」: お湯が落ち切る時刻です。ドリッパーを外す目安にしてください。</li>
@@ -7919,7 +7998,7 @@ function renderHowto() {
       <li>指示を聞き直す: 今の指示をもう一度読みます。</li>
       <li>今どこ？: 経過時間、次の指示まで、今の合計を読みます。</li>
       <li>抽出前チェックリストを開く: 準備の確認リストです。</li>
-      <li>やめて戻る: 抽出をやめて戻ります。戻り先によって「やめて一覧へ戻る」のように名前が変わります。</li>
+      <li>やめて戻る: 抽出をやめて戻ります。戻り先によって「やめてホームへ戻る」のように名前が変わります。</li>
     </ul>
     <p>※その下に「分量の換算」「準備」「手順一覧」「その他の操作」の見出しが続きます。</p>
     <p>※分量の換算: 2人分、3人分、または豆の量を入れて換算すると、注ぐ量も同じ割合で変わります。時刻は変わりません。開始前と完成後に使えます。</p>
@@ -7932,14 +8011,13 @@ function renderHowto() {
 
     <p>※始める前に、タイマー画面の「準備」の見出しの中に「音の流れを聞いてみる」があります。このレシピの合図と声を、静かな時間を省いて短く通して聞けます。もう一度押すと止まります。</p>
 
-    <h2>ホーム画面に追加する（iOS 26、iOS 27）</h2>
+    <h2>ホーム画面に追加する</h2>
     <p>Safariでこのアプリを開き、「共有」を押します。タブのレイアウトによっては、先にページメニューのボタンを押すと「共有」が出ます。出てきた一覧を下に進み、「ホーム画面に追加」を押します。見当たらないときは、一覧のいちばん下の「アクションを編集」から追加できます。次の画面で「ウェブアプリとして開く」のスイッチを確かめてから、「追加」を押します。</p>
     <ul>
       <li>オン（初めの設定）: アイコンから、アプリのように開きます。保存データはSafariとは別になります。</li>
       <li>オフ: アイコンは、Safariでこのページを開くブックマークになります。保存データはSafariと同じです。</li>
     </ul>
     <p>※どちらで使うかを決めて、そちらで使い続けるのがおすすめです。もう一方へ移るときは、設定の「記録のバックアップ」で移せます。</p>
-    <p>※iOS 27でも、手順と仕組みはiOS 26と同じです（2026年12月21日に、AppleのiPhoneユーザガイドで確かめました）。</p>
 
     <h2>記録を残す</h2>
     <p>※記録や自分のレシピは、この端末のブラウザの中に保存されます。iPhoneでは、Safariとホーム画面のアイコンで保存場所が別々です。設定の最後の「記録のバックアップ」で、1つのテキストにして残せます。Safariのデータを消したときや、iPhoneを買い替えたときに「バックアップから戻す」で戻せます。</p>
@@ -7951,13 +8029,13 @@ function renderHowto() {
 
     <h2>レシピを増やす</h2>
     <ul>
-      <li>新しいレシピ: トップの「レシピ」の中にあります。まずコーヒー、ティー、ラテ、フード、お菓子からジャンルを選びます。グラムや温度は1桁ずつ、時刻は分と秒をピッカーで選べます。iPhoneでは、キーボードの上の「次へ」で順に進めます。最後に「自分だけ」か「みんなに公開」を選んで「保存する」を押します。公開を選ぶと、共有用の文章をコピーできます。数字を文字で打ち込む今までの画面も、ジャンルを選ぶ画面から開けます。</li>
+      <li>新しいレシピ: トップの「レシピ一覧」の中にあります。まずコーヒー、ティー、ラテ、フード、お菓子からジャンルを選びます。グラムや温度は1桁ずつ、時刻は分と秒をピッカーで選べます。iPhoneでは、キーボードの上の「次へ」で順に進めます。最後に「自分だけ」か「みんなに公開」を選んで「保存する」を押します。公開を選ぶと、共有用の文章をコピーできます。数字を文字で打ち込む今までの画面も、ジャンルを選ぶ画面から開けます。</li>
       <li>テキストから読み込む: 人から受け取ったレシピの文章を貼り付けて読み込みます。時刻は「150」「2:30」「2分30秒」のどれでも書けます。</li>
       <li>複製と書き出し: タイマー画面の「その他の操作」にあります。最初から入っているレシピは編集できないので、複製してから自分用に直します。自分で作ったレシピは、ここから編集と削除もできます。</li>
       <li>みんなのレシピ集: 人ごとのフォルダにレシピをまとめる場所です。フォルダを開かなくても、レシピ名から直接タイマー画面へ進めます。</li>
-      <li>みんなが公開したレシピ: みんなのレシピ集の最初のボタンから開きます。アプリを使っている人が公開したレシピを、インターネットから読み込んで、自分のレシピに取り込めます。自分のレシピは、新しいレシピの最後の「みんなに公開」か、書き出しの画面の「みんなに公開する」で公開できます。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。取り下げは、公開したときと同じ端末の、同じ開き方（Safariか、ホーム画面のアイコンか）からできます。バックアップから戻した先でもできます。</li>
+      <li>みんなが公開したレシピ: みんなのレシピ集の最初のボタンから開きます。アプリを使っている人が公開したレシピを、インターネットから読み込んで、自分のレシピに取り込めます。自分のレシピは、新しいレシピの最後の「みんなに公開」か、書き出しの画面の「みんなに公開する」で公開できます。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。</li>
       <li>表示する種類: トップのピッカーで、コーヒー、ティー、ラテ、フード、お菓子のどれかに絞れます。</li>
-      <li>市販のドリップバッグのレシピ集: トップの「レシピ」の中にあるボタンから開きます。スターバックス、ドトール、UCC、AGF、カルディなどのドリップバッグを、メーカーの公式の淹れ方に合わせたタイマーで淹れられます。メモには、味の特徴とよいところ、気をつけたいところもあります。</li>
+      <li>市販のドリップバッグのレシピ集: トップの「レシピ一覧」の中にあるボタンから開きます。スターバックス、ドトール、UCC、AGF、カルディなどのドリップバッグを、メーカーの公式の淹れ方に合わせて淹れられます。</li>
     </ul>
     <p>※レシピと設定は、このブラウザの中に保存されます。別の端末やブラウザへまとめて移すときは、設定の「記録のバックアップ」を使ってください。レシピを1件だけ人に渡すときは、書き出しと読み込みが便利です。</p>
 
@@ -7973,10 +8051,10 @@ function renderHowto() {
     </ul>
     <h3>読み上げ</h3>
     <ul>
-      <li>指示の言い方: シンプル（初期値）は「75まで。」、詳しいは「40グラム注いで。合計75グラム。」です。</li>
+      <li>指示の言い方: シンプル（初期値）は「75まで。」、詳しくは「40グラム注いで。合計75グラム。」です。</li>
       <li>読み上げの声: 女性と男性、それぞれ落ち着いた声と明るい声の4種類です。VoiceOverとは別の声です。</li>
       <li>声ごとの合図音: 読み上げの前に短い音を鳴らします。初期値はオフです。</li>
-      <li>読み上げ速度: 0.8倍から3.5倍まで。初期値は2.0倍です。速くしても声は高くなりません。</li>
+      <li>読み上げ速度: 0.8倍から3.5倍まで。初期値は、はじめての人も聞き取りやすい${DEFAULT_RATE.toFixed(1)}倍です。スクリーンリーダーに慣れていて速く聞きたい人は、設定で上げてください。速くしても声は高くなりません。</li>
       <li>5秒前予告: 「次、75まで。」の予告です。初期値はオンです。</li>
       <li>コメントモードと頻度: 指示のない間に、楽しい一言や淹れ方の解説を話します。初期値はなしです。</li>
     </ul>
@@ -8022,18 +8100,17 @@ function renderHowto() {
       <li>声が出ない: 出力モードが「テキストのみ」、または使い方のモードが「声なし」になっていないか確かめます。iPhoneの音量と消音モードも確かめてください。</li>
       <li>10秒ごとの合図が鳴らない: 設定の「10秒ごとの合図」が「音」か「音と振動」になっているか確かめます。</li>
       <li>指示が少し遅れて聞こえる: 合図と重ならないよう、わざと1秒ほど遅らせています。</li>
-      <li>ホーム画面のアイコンから古いMuse版が開く、またはログイン画面が出る: 新しいアドレスをSafariで開いて、ホーム画面に追加し直してください。詳しくは、レシピ一覧の下の「Muse版から移ってきた人へ」にあります。</li>
+
     </ul>
 
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
-      <li>1.3: 公開したレシピを、削除するか「公開を取り下げる」で取り下げられるようにしました。iOS 26とiOS 27でホーム画面に追加する手順を、この使い方に足しました。ホーム画面のアイコンの絵を作りました。録音の声を別のファイルに分けて、アプリ本体を軽くしました。サンプルレシピ1と2の名前を変えました。</li>
-      <li>1.2: 「みんなに公開」と「みんなが公開したレシピ」。市販のドリップバッグのレシピ集。キャラクターの名前。温度のピッカーの100の位。</li>
-      <li>1.1: 新しいアドレスへ引っ越し。ピッカーで数字を選ぶ、新しいレシピの作り方。</li>
-      <li>1.0: Muse版。</li>
+      <li>1.4: 見出しを大きな区切りだけにして、レシピやフォルダはボタンにしました。「レシピ一覧へ戻る」を「ホームへ戻る」にしました。読み上げ速度の初期値を1.2倍にしました。設定の選択肢の名前を短くして、違いは下の説明に書きました。説明を短くしました。「有名バリスタ」フォルダを「いろいろな淹れ方」にしました。</li>
+      <li>1.3: 公開の取り下げ。ホーム画面に追加する手順。ホーム画面のアイコン。アプリを軽くしました。</li>
+      <li>1.2: 「みんなに公開」。市販のドリップバッグのレシピ集。キャラクターの名前。</li>
+      <li>1.1: ピッカーで数字を選ぶ、新しいレシピの作り方。</li>
     </ul>
-    <p>※くわしい更新履歴は、GitHubの「Releases」のページにあります。アドレスは https://github.com/oden1026/oden1026.github.io/releases です。</p>
 
     <h2>すぐに開く</h2>
     <div class="row">
@@ -8044,7 +8121,7 @@ function renderHowto() {
       <button type="button" data-act="zukan">身近なコーヒー図鑑</button>
       <button type="button" data-act="new">新しいレシピ</button>
       <button type="button" data-act="settings">設定</button>
-      <button type="button" data-act="back">レシピ一覧へ戻る</button>
+      <button type="button" data-act="back">${backLabel()}</button>
     </div>`;
 }
 
@@ -8129,7 +8206,7 @@ function renderZukan() {
   app.innerHTML = `
     <h1 tabindex="-1">身近なコーヒー図鑑</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p>お店やスーパーで手軽に買える、なじみのあるコーヒーを集めました。どんな豆を使い、どのくらい焙煎しているのか、作り方で味や香りがどう変わるのかを、はじめての人にも分かる言葉でまとめています。気になった一杯から、コーヒーの世界をのぞいてみてください。</p>
     <p>※内容は2026年12月時点で、各社の公式サイトやニュースリリースで確かめた情報です。商品は配合や名前がよく変わるので、買う前にパッケージの表示も見てください。味の説明は、メーカー自身の言葉と一般的な傾向を分けて書いています。公式に出ていない情報は、推測で書いていません。</p>
     <div class="row">
@@ -8334,7 +8411,7 @@ function renderZukan() {
       <li>やなか珈琲店: やなか珈琲店公式通販サイトの店舗案内と沿革、銀座経済新聞の記事</li>
       <li>常盤珈琲焙煎所: 常盤珈琲焙煎所公式サイトと、運営会社の事例紹介の記事</li>
     </ul>
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>`;
+    <p><button type="button" data-act="back">${backLabel()}</button></p>`;
 }
 
 /* ---------- coffee charm: health, caffeine, cautions ----------
@@ -8346,7 +8423,7 @@ function renderCharm() {
   app.innerHTML = `
     <h1 tabindex="-1">コーヒーの魅力をもっと</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p>コーヒーの健康・睡眠・適量・カフェイン・気をつけることと、もっと楽しむ簡単な工夫を、公的機関や大規模研究の根拠をもとにまとめました。良い面だけでなく、気をつけたい面も包み隠さず書いています。</p>
     <p>※ここは「飲む楽しみと体のこと」の場所です。淹れる行動の意味や理由（蒸らし、湯通し、カップを温めるなど）は「ドリップコーヒーについて」にまとめました。</p>
     <div class="row">
@@ -8505,7 +8582,7 @@ function renderCharm() {
     <div class="row">
       <button type="button" data-act="guide">ドリップコーヒーについて</button>
       <button type="button" data-act="quiz">クイズモード</button>
-      <button type="button" data-act="back">レシピ一覧へ戻る</button>
+      <button type="button" data-act="back">${backLabel()}</button>
     </div>`;
 }
 
@@ -8514,7 +8591,7 @@ function renderGuide() {
   app.innerHTML = `
     <h1 tabindex="-1">ドリップコーヒーについて</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p>おいしいドリップコーヒーの淹れ方を、初めての人から慣れた人まで楽しめるようにまとめました。見出しごとに分かれているので、気になるところだけ読んでも大丈夫です。</p>
     <p>※ここは「淹れる行動の意味と理由」の場所です。健康・適量・カフェインや、飲むときの簡単な工夫は「コーヒーの魅力をもっと」にまとめました。</p>
     <div class="row">
@@ -8630,12 +8707,12 @@ function renderGuide() {
     <h3>水と器具</h3>
     <p>水の硬度や、ドリッパーの形、フィルターの種類でも味は変わります。円錐形は注ぎ方で味を動かしやすく、台形は安定しやすい傾向があります。器具を変えたときは、同じレシピで比べてみてください。</p>
 
-    <h2>有名バリスタのレシピコーナー</h2>
-    <p>「みんなのレシピ集」の中にある「有名バリスタ」フォルダに、有名なバリスタが公開しているレシピを少しずつ追加していきます。出典は各レシピのメモに書いてあります。</p>
+    <h2>いろいろな淹れ方のレシピ</h2>
+    <p>「みんなのレシピ集」の中の「いろいろな淹れ方」フォルダに、よく知られた淹れ方のレシピがあります。</p>
     <ul>
-      <li>ジェームズ・ホフマンさんのV60: 2007年のワールドバリスタチャンピオンが動画で紹介した方法です。豆30グラムにお湯500グラム、蒸らしでドリッパーを回して混ぜるのが特徴です。</li>
-      <li>粕谷哲さんの4:6メソッド（甘さ寄り）: 前半の注ぎ分けを1投目50グラム、2投目70グラムにして甘さ寄りにする調整例です。</li>
-      <li>ジェームズ・ホフマンさんのフレンチプレス: 4分待って表面を崩し、さらに5分以上待ってからそっと注ぐ方法です。待ち時間は長めでも大丈夫です。</li>
+      <li>V60の淹れ方の例: 豆30グラムにお湯500グラム。蒸らしでドリッパーを回して混ぜるのが特徴です。</li>
+      <li>4:6の注ぎ分け（甘さ寄り）: 前半の注ぎ分けを1投目50グラム、2投目70グラムにして甘さ寄りにする調整例です。</li>
+      <li>フレンチプレスの淹れ方の例: 4分待って表面を崩し、さらに5分以上待ってからそっと注ぐ方法です。</li>
     </ul>
     <p>どのレシピも、そのままタイマーで淹れられます。分量を変えたいときは、タイマー画面の「分量の換算」で豆の量や人数に合わせて自動計算できます。</p>
 
@@ -8762,7 +8839,7 @@ function renderGuide() {
     <div class="row">
       <button type="button" data-act="charm">コーヒーの魅力をもっと</button>
       <button type="button" data-act="collection">みんなのレシピ集</button>
-      <button type="button" data-act="back">レシピ一覧へ戻る</button>
+      <button type="button" data-act="back">${backLabel()}</button>
     </div>`;
 }
 
@@ -8777,29 +8854,53 @@ function renderGuide() {
 // They only ever appear as decoration
 // (aria-hidden) on the brew screen and as a settings preview, and only
 // when image mode is turned on in settings.
+// Picker names stay short; what each costume looks like is in the
+// note under the picker (COSTUME_NOTE), updated when the choice changes.
 const COSTUME_LABEL = {
-  standard: "いつものマスター姿（初期値）",
-  barista: "マスター姿（ベストと蝶ネクタイ）",
-  scarf: "太いマフラー",
-  earmuffs: "ふわふわ耳当て",
-  hat: "ニット帽（ポンポン付き）",
-  sakura: "春・桜の髪飾りとリボン",
-  summer: "夏・大きな麦わら帽子",
-  autumn: "秋・ベレー帽とチェックのマフラー",
-  winter: "冬・耳当てとマフラー両方",
-  christmas: "クリスマス・サンタ帽子とマフラー",
-  newYear: "お正月・晴れ着の着物と紅白の水引リボン",
-  hina: "ひな祭り・桃色の着物と金色の冠",
-  halloween: "ハロウィン・かぼちゃ帽子",
-  shichigosan: "七五三・赤い着物と千歳飴の袋",
-  valentine: "バレンタイン・ハートの髪飾り",
-  tanabata: "七夕・星の髪飾り",
-  festival: "夏祭り・浴衣と帯、うちわ",
+  standard: "いつもの姿",
+  barista: "ベスト",
+  scarf: "マフラー",
+  earmuffs: "耳当て",
+  hat: "ニット帽",
+  sakura: "春",
+  summer: "夏",
+  autumn: "秋",
+  winter: "冬",
+  christmas: "クリスマス",
+  newYear: "お正月",
+  hina: "ひな祭り",
+  halloween: "ハロウィン",
+  shichigosan: "七五三",
+  valentine: "バレンタイン",
+  tanabata: "七夕",
+  festival: "夏祭り",
 };
+const COSTUME_NOTE = {
+  standard: "いつものマスター姿です。",
+  barista: "ベストと蝶ネクタイのマスター姿です。",
+  scarf: "太いマフラーを巻いています。",
+  earmuffs: "ふわふわの耳当てを付けています。",
+  hat: "ポンポン付きのニット帽をかぶっています。",
+  sakura: "桜の髪飾りとリボンです。",
+  summer: "大きな麦わら帽子をかぶっています。",
+  autumn: "ベレー帽とチェックのマフラーです。",
+  winter: "耳当てとマフラーの両方です。",
+  christmas: "サンタ帽子とマフラーです。",
+  newYear: "晴れ着の着物と、紅白の水引リボンです。",
+  hina: "桃色の着物と、金色の冠です。",
+  halloween: "かぼちゃの帽子をかぶっています。",
+  shichigosan: "赤い着物と、千歳飴の袋です。",
+  valentine: "ハートの髪飾りです。",
+  tanabata: "星の髪飾りです。",
+  festival: "浴衣と帯で、うちわを持っています。",
+};
+function costumeNoteText(id) {
+  return COSTUME_NOTE[id] || COSTUME_NOTE.standard;
+}
 const IMAGE_CHARACTER_LABEL = {
-  kitten: "子猫・三角耳（初期値）",
-  puppy: "子犬・ポメラニアン",
-  hamster: "キンクマハムスター",
+  kitten: "子猫",
+  puppy: "子犬",
+  hamster: "ハムスター",
 };
 // 使い方のモード: one picker for who uses the app and how much the
 // screen shows. It sets two things underneath: displayMode (whether
@@ -8812,10 +8913,10 @@ const USAGE_MODES = {
   sightedQuiet: { displayMode: "image", audience: "sighted" },
 };
 const USAGE_MODE_LABEL = {
-  sighted: "標準（絵・声・合図、初期値）",
-  blind: "説明つき（絵の様子も文字で読める）",
-  blindNoImage: "絵なし（文字・声・合図）",
-  sightedQuiet: "声なし（絵と合図だけ）",
+  sighted: "標準",
+  blind: "説明つき",
+  blindNoImage: "絵なし",
+  sightedQuiet: "声なし",
 };
 function usageModeOf(s) {
   if (s.audience === "sighted") return s.displayMode === "image" ? "sightedQuiet" : "sighted";
@@ -8901,7 +9002,7 @@ function brewSceneInfo() {
 // The picture touch (setting 「絵のタッチ」). Only touches that have
 // pictures are offered; the elegant touch is added once its pictures
 // exist.
-const ART_STYLE_LABEL = { book: "絵本タッチ（初期値）", svg: "手描き" };
+const ART_STYLE_LABEL = { book: "絵本タッチ", svg: "手描き" };
 function bookArtOn(kind) {
   return settings.artStyle !== "svg" && kind !== "puppy" && kind !== "hamster";
 }
@@ -10276,7 +10377,7 @@ function renderSettings() {
   app.innerHTML = `
     <h1 tabindex="-1">設定</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p class="setting-note">※は説明です。選ぶとすぐ保存されます。</p>
     <form id="settingsForm">
       <div class="settings-group">
@@ -10287,25 +10388,25 @@ function renderSettings() {
         ${optionsHtml(Object.entries(SIGNAL_MODE_LABEL).filter(([k]) => vibrationSupported() || k === "sound" || k === "none"),
           vibrationSupported() ? s.signalMode : (s.signalMode === "none" ? "none" : "sound"))}
       </select></p>
-      <p class="setting-note">※10秒で1回、20秒で2回と増え、分が変わると低い音が1回。分が進むほど高くなり、落ち切りまで鳴ります。</p>
+      <p class="setting-note">※初期値は音です。10秒で1回、20秒で2回と増え、分が変わると低い音が1回。分が進むほど高くなり、落ち切りまで鳴ります。</p>
       <p class="setting-label"><label for="tickTimbre">合図の音色</label></p>
       <p>
       <select id="tickTimbre" name="tickTimbre">
         ${optionsHtml(Object.entries(TICK_TIMBRES).map(([k, v]) => [k, v.label]), s.tickTimbre || "standard")}
       </select></p>
-      <p class="setting-note">※標準は分ごとに音色も変わります。ほかは音色が一定です。</p>
+      <p class="setting-note">※初期値は標準です。標準は分ごとに音色も変わります。ほかは音色が一定です。</p>
       <p class="setting-label"><label for="signalVolume">合図と効果音の音量</label></p>
       <p>
       <select id="signalVolume" name="signalVolume">
-        ${optionsHtml([["small", "小さめ"], ["normal", "標準（初期値）"], ["large", "大きめ"]], s.signalVolume || "normal")}
+        ${optionsHtml([["small", "小さめ"], ["normal", "標準"], ["large", "大きめ"]], s.signalVolume || "normal")}
       </select></p>
-      <p class="setting-note">※声の音量は「読み上げ」で別に変えられます。</p>
+      <p class="setting-note">※初期値は標準です。声の音量は「読み上げ」で別に変えられます。</p>
       <p class="setting-label"><label for="tickAtVoice">指示の声と合図が同じ時刻のとき</label></p>
       <p>
       <select id="tickAtVoice" name="tickAtVoice">
-        ${optionsHtml([["voice", "声だけ（初期値）"], ["both", "合図を鳴らしてから声"]], s.tickAtVoice === true ? "both" : "voice")}
+        ${optionsHtml([["voice", "声だけ"], ["both", "合図と声"]], s.tickAtVoice === true ? "both" : "voice")}
       </select></p>
-      <p class="setting-note">※「合図を鳴らしてから声」は、回数を数え続けられる代わりに声が少し遅れます。</p>
+      <p class="setting-note">※声だけ（初期値）: その時刻の合図は鳴らさず、すぐに声が始まります。合図と声: 合図を鳴らしてから声を読みます。回数を数え続けられる代わりに、声が少し遅れます。</p>
       <p class="setting-note" id="vibrationNote">※${vibrationSupported()
         ? "振動：注ぐ指示は長く1回、5秒前予告は短く2回、落ち切りと完成は長く2回。"
         : "この端末のブラウザは振動に対応していないため、振動の選択肢は出していません（iPhoneのSafariなど）。"}</p>
@@ -10340,13 +10441,15 @@ function renderSettings() {
       <p class="setting-label"><label for="instructionStyle">指示の言い方</label></p>
       <p>
       <select id="instructionStyle" name="instructionStyle">
-        ${optionsHtml([["simple", "シンプル（「40まで」、初期値）"], ["detailed", "詳しい（「60グラム注いで。合計100グラム」）"]], s.instructionStyle)}
+        ${optionsHtml([["simple", "シンプル"], ["detailed", "詳しく"]], s.instructionStyle)}
       </select></p>
+      <p class="setting-note">※シンプル（初期値）: 「40まで」のように、スケールに出る合計だけを言います。詳しく: 「60グラム注いで。合計100グラム」のように、今回注ぐ量と合計を言います。</p>
       <fieldset>
         <legend class="setting-legend">読み上げの声</legend>
         <p class="setting-note" id="deviceVoicesNote">※${esc(deviceVoicesNoteText())}</p>
         ${VOICE_STYLE_DEFS.map((d) => `
         <p class="voice-row"><label><input type="radio" name="voiceStyle" value="${d.id}" ${d.id === s.voiceStyle ? "checked" : ""}> ${esc(d.label)}</label><button type="button" data-act="tryVoice" data-voice-style="${d.id}" aria-label="${esc(d.shortLabel)}の声を試聴">試聴</button></p>`).join("")}
+        <p class="setting-note">※初期値は女性・落ち着いた声です。</p>
         <p class="setting-note" id="voiceStyleNote">※${esc(voiceStyleNoteText(s.voiceStyle))}</p>
         <p class="setting-note" id="voiceLoadNote" aria-live="polite"></p>
         <p class="setting-label"><label><input type="checkbox" name="voiceCue" ${s.voiceCueOn === true ? "checked" : ""}> 読み上げ前に声ごとの合図音を鳴らす</label></p>
@@ -10355,28 +10458,30 @@ function renderSettings() {
       <p class="setting-label"><label for="voiceVolume">声の音量</label></p>
       <p>
       <select id="voiceVolume" name="voiceVolume">
-        ${optionsHtml([["small", "小さめ"], ["normal", "標準（初期値）"], ["large", "大きめ"]], s.voiceVolume || "normal")}
+        ${optionsHtml([["small", "小さめ"], ["normal", "標準"], ["large", "大きめ"]], s.voiceVolume || "normal")}
       </select></p>
-      <p class="setting-note">※VoiceOverの音量は変わりません。</p>
+      <p class="setting-note">※初期値は標準です。VoiceOverの音量は変わりません。</p>
       <p class="setting-label"><label for="rate">読み上げ速度</label></p>
       <p class="picker-row">
       <select id="rate" name="rate">
-        ${RATE_OPTIONS.map((r) => `<option value="${r}" ${r === s.rate ? "selected" : ""}>${r.toFixed(1)}倍${r === DEFAULT_RATE ? "（初期値）" : ""}</option>`).join("")}
+        ${RATE_OPTIONS.map((r) => `<option value="${r}" ${r === s.rate ? "selected" : ""}>${r.toFixed(1)}倍</option>`).join("")}
       </select>
       <button type="button" data-act="tryRate">速度を試す</button></p>
-      <p class="setting-note">※速くしても声の高さは変わりません。</p>
-      <p class="setting-label"><label><input type="checkbox" name="preAnnounce" ${s.preAnnounce ? "checked" : ""}> 5秒前予告をする（初期値）</label></p>
+      <p class="setting-note">※初期値は${DEFAULT_RATE.toFixed(1)}倍です。速く聞きたい人は上げてください。速くしても声の高さは変わりません。</p>
+      <p class="setting-label"><label><input type="checkbox" name="preAnnounce" ${s.preAnnounce ? "checked" : ""}> 5秒前予告</label></p>
+      <p class="setting-note">※初期値はオン。次の指示の5秒前に「次、40まで。」のように知らせます。</p>
       <p class="setting-label"><label for="commentMode">コメントモード</label></p>
       <p>
       <select id="commentMode" name="commentMode">
         ${optionsHtml(Object.entries(COMMENT_MODE_LABEL), s.commentMode)}
       </select></p>
-      <p class="setting-note">※指示のない間にだけ話します。</p>
+      <p class="setting-note">※指示のない間にだけ話します。なし（初期値）: 話しません。楽しい一言: 楽しい一言や豆知識。解説: 淹れ方の解説。両方: 解説を優先して、両方を話します。</p>
       <p class="setting-label"><label for="commentFrequency">コメントの頻度</label></p>
       <p>
       <select id="commentFrequency" name="commentFrequency">
         ${optionsHtml(Object.entries(COMMENT_FREQUENCY_LABEL), s.commentFrequency)}
       </select></p>
+      <p class="setting-note">※多め: 10〜20秒に1回。普通（初期値）: 30〜40秒に1回。控えめ: 約1分に1回。</p>
       </div>
       <div class="settings-group">
       <h2>表示と確認</h2>
@@ -10385,13 +10490,13 @@ function renderSettings() {
       <select id="usageMode" name="usageMode">
         ${optionsHtml(Object.entries(USAGE_MODE_LABEL), usageModeOf(s))}
       </select></p>
-      <p class="setting-note">※説明つきと絵なしでは、絵の様子や操作の案内も文字で出します。どのモードでも合図音が鳴ります。</p>
+      <p class="setting-note">※標準（初期値）: 絵、声、合図。説明つき: 標準に加えて、絵の様子や操作の案内も文字で読めます。絵なし: 絵を出さず、文字、声、合図。声なし: 自動では読み上げず、絵と合図だけ。どのモードでも合図音が鳴ります。</p>
       <p class="setting-label"><label for="outputMode">出力モード</label></p>
       <p>
       <select id="outputMode" name="outputMode">
-        ${optionsHtml([["voice", "音声のみ"], ["text", "テキストのみ"], ["both", "両方（初期値）"]], s.outputMode)}
+        ${optionsHtml([["voice", "音声のみ"], ["text", "テキストのみ"], ["both", "両方"]], s.outputMode)}
       </select></p>
-      <p class="setting-note">※音声のみはVoiceOverへの自動通知なし。テキストのみでも合図音は鳴ります。「声なし」モードではテキストのみです。</p>
+      <p class="setting-note">※初期値は両方です。音声のみはVoiceOverへの自動通知なし。テキストのみでも合図音は鳴ります。「声なし」モードではテキストのみです。</p>
       </div>
       <div class="settings-group">
       <h2>キャラクター</h2>
@@ -10400,23 +10505,24 @@ function renderSettings() {
       <select id="imageCharacter" name="imageCharacter">
         ${optionsHtml(Object.entries(IMAGE_CHARACTER_LABEL), s.imageCharacter)}
       </select></p>
-      <p class="setting-note">※場面で表情が変わります。</p>
+      <p class="setting-note">※子猫（初期値）は三角耳、子犬はポメラニアン、ハムスターはキンクマハムスターです。場面で表情が変わります。</p>
       <p class="setting-label"><label for="characterName">このキャラクターの名前（任意、20文字まで）</label></p>
       <p><input id="characterName" name="characterName" type="text" maxlength="20" autocomplete="off" value="${esc((s.characterNames || {})[s.imageCharacter] || "")}"></p>
-      <p class="setting-note">※子猫、子犬、ハムスターに、それぞれ別の名前を付けられます。空欄なら名前なしです。名前を付けると、絵の説明でも「マスター猫」の代わりにその名前で呼びます。</p>
+      <p class="setting-note">※キャラクターごとに名前を付けられます。空欄なら名前なしです。</p>
       <p class="setting-label"><label><input type="checkbox" name="showCharacterName" ${s.showCharacterName !== false ? "checked" : ""}> 吹き出しのセリフの前に名前を出す</label></p>
       <p class="setting-label"><label for="artStyle">絵のタッチ</label></p>
       <p>
       <select id="artStyle" name="artStyle">
         ${optionsHtml(Object.entries(ART_STYLE_LABEL), s.artStyle)}
       </select></p>
-      <p class="setting-note">※絵本タッチは、いまは子猫のトップと小さな絵だけです。</p>
+      <p class="setting-note">※初期値は絵本タッチです。絵本タッチは、いまは子猫のトップと小さな絵だけです。</p>
       <p class="setting-label"><label for="costume">キャラクターの衣装</label></p>
       <p>
       <select id="costume" name="costume">
         ${optionsHtml(Object.entries(COSTUME_LABEL), s.costume)}
       </select></p>
-      <p class="setting-note">※抽出中の着せ替えです。トップのマスターの格好は自動で変わります。</p>
+      <p class="setting-note" id="costumeNote">※${esc(costumeNoteText(s.costume))}</p>
+      <p class="setting-note">※抽出中の着せ替えです。初期値はいつもの姿です。トップのマスターの格好は自動で変わります。</p>
       <div id="imagePreview">${imageShown() ? characterStageHtml(s.imageCharacter, { scene: "pour", pouring: true }) : ""}</div>
       </div>
       <div class="settings-group">
@@ -10424,9 +10530,11 @@ function renderSettings() {
       <p class="setting-label"><label for="textSize">文字サイズ</label></p>
       <p>
       <select id="textSize" name="textSize">
-        ${optionsHtml([["standard", "標準（初期値）"], ["large", "大きい"], ["xlarge", "特大"]], s.textSize)}
+        ${optionsHtml([["standard", "標準"], ["large", "大きい"], ["xlarge", "特大"]], s.textSize)}
       </select></p>
-      <p class="setting-label"><label><input type="checkbox" name="invert" ${s.invert ? "checked" : ""}> 白黒反転（黒地に白文字）</label></p>
+      <p class="setting-note">※初期値は標準です。</p>
+      <p class="setting-label"><label><input type="checkbox" name="invert" ${s.invert ? "checked" : ""}> 白黒反転</label></p>
+      <p class="setting-note">※黒地に白文字にします。</p>
       </div>
     </form>
     ${backupSectionHtml()}
@@ -10495,6 +10603,8 @@ function renderSettings() {
     updateVoiceStyleNote();
     document.getElementById("startSoundDesc").textContent = "※" + startSoundDef(settings.startSound).description;
     document.getElementById("closingSoundDesc").textContent = "※" + closingSoundDef(settings.closingSound).description;
+    const costumeNote = document.getElementById("costumeNote");
+    if (costumeNote) costumeNote.textContent = "※" + costumeNoteText(settings.costume);
     // Only rebuild the character preview when something it shows
     // actually changed; rebuilding it on every unrelated change
     // churns the layout under the reader for no reason.
@@ -10533,7 +10643,7 @@ function renderForm() {
     <h1 tabindex="-1">レシピを編集</h1>
     ${noticeHtml()}
     <p>最初から入っているレシピは編集できません。レシピ画面の下の「その他の操作」で複製すると、自分のレシピとして保存されて編集できます。</p>
-    <p><button type="button" data-act="back">戻る</button></p>`;
+    <p><button type="button" data-act="back">${backLabel()}</button></p>`;
     return;
   }
   if (!view.formLoaded) {
@@ -10814,7 +10924,7 @@ function renderNewStart() {
     <p>今までどおり、数字を文字で打ち込む画面も使えます。</p>
     <div class="row">
       <button type="button" data-act="newTyped">文字で入力する画面を開く</button>
-      <button type="button" data-act="back">戻る</button>
+      <button type="button" data-act="back">${backLabel()}</button>
     </div>`;
 }
 
@@ -10994,7 +11104,7 @@ function submitPickerForm(category) {
 }
 // Step 3 (public only): the share text, ready to copy.
 function publicSendStatusText(state) {
-  if (state === "sent") return "みんなが公開したレシピに送りました。一覧に出るまで、数分かかることがあります。アプリからは、届いたかどうかまでは確かめられません。";
+  if (state === "sent") return "みんなが公開したレシピに送りました。一覧に出るまで、数分かかることがあります。";
   if (state === "failed") return "送れませんでした。インターネットにつながっているか確かめて、「もう一度送る」を押してください。";
   return "みんなが公開したレシピに送っています。";
 }
@@ -11262,35 +11372,34 @@ function renderPublicList() {
         const done = publicEntryImported(e);
         const mine = ownPublicPost(e);
         return `<section>
-      <h3>${esc(e.draft.name)}</h3>
+      <p><strong>${esc(e.draft.name)}</strong></p>
       <p>${esc(e.folderName)}さんのフォルダ${date ? `・${date}に公開` : ""}</p>
       <p>${esc(recipeSummary(e.draft, "detail", true))}</p>
       ${e.draft.memo ? `<p>メモ: ${esc(e.draft.memo)}</p>` : ""}
       ${mine ? `<p>あなたが公開したレシピです。</p>` : ""}
-      <p><button type="button" data-act="publicImport" data-index="${i}">${done ? "取り込み済み。もう一度取り込む" : "自分のレシピに取り込んで開く"}</button></p>
+      <p><button type="button" data-act="publicImport" data-index="${i}">「${esc(e.draft.name)}」を${done ? "もう一度取り込む（取り込み済み）" : "取り込んで開く"}</button></p>
       ${!mine ? "" : confirmWithdrawIndex === i
         ? `<p>公開を取り下げると、みんなの一覧から消えます。自分のレシピは消えません。</p>
       <div class="row">
         <button type="button" class="danger" data-act="publicWithdrawYes" data-index="${i}">本当に取り下げる</button>
         <button type="button" data-act="publicWithdrawNo" data-index="${i}">取り下げをやめる</button>
       </div>`
-        : `<p><button type="button" data-act="publicWithdraw" data-index="${i}">公開を取り下げる</button></p>`}
+        : `<p><button type="button" data-act="publicWithdraw" data-index="${i}">「${esc(e.draft.name)}」の公開を取り下げる</button></p>`}
     </section>`;
       }).join("");
   }
   app.innerHTML = `
     <h1 tabindex="-1">みんなが公開したレシピ</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p>アプリを使っている人が「みんなに公開」で送ったレシピです。インターネットから読み込みます。取り込むと、公開した人の名前のフォルダに入り、タイマーで使えます。</p>
     <h2>公開されたレシピ</h2>
     ${body}
     <div class="row"><button type="button" data-act="publicReload">もう一度読み込む</button></div>
     <h2>公開について</h2>
     <p>自分のレシピを公開するときは、「新しいレシピ」の最後で「みんなに公開」を選ぶか、レシピの画面の「その他の操作」の「書き出し」から公開します。</p>
-    <p>※公開したレシピは、アプリを使う誰でも見られます。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。公開されたレシピは、作者が確かめて、ふさわしくないものを取り除くことがあります。</p>
-    <p>※自分が公開したレシピには「公開を取り下げる」ボタンが出ます。出るのは、公開したときと同じ端末の、同じ開き方（Safariか、ホーム画面のアイコンか）で開いたときです。バックアップから戻した先でも出ます。同じレシピをもう一度公開すると、前のものと入れ替わります。</p>
-    <p>※送ったレシピや取り下げが一覧に反映されるまで、数分かかることがあります。</p>`;
+    <p>※公開したレシピは、アプリを使う誰でも見られます。公開をやめたいときは、レシピを削除するか、自分の公開の下にある「公開を取り下げる」を押します。</p>
+    <p>※一覧に反映されるまで、数分かかることがあります。</p>`;
 }
 function importPublicEntry(entry) {
   const folder = ensureFolder(entry.folderName);
@@ -11331,7 +11440,7 @@ function renderImport() {
       <textarea id="importText" rows="12"></textarea></p>
       <div class="row">
         <button type="submit" class="primary">読み込む</button>
-        <button type="button" data-act="back">一覧へ戻る</button>
+        <button type="button" data-act="back">${backLabel()}</button>
       </div>
     </form>
     <h2>書き方の例</h2>
@@ -11380,7 +11489,7 @@ function renderExport() {
     <textarea id="exportText" rows="12" readonly>${esc(recipeToText(r))}</textarea></p>
  <div class="row">
 <button type="button" class="primary" data-act="copyExport">コピーする</button>
-<button type="button" data-act="back">戻る</button>
+<button type="button" data-act="back">${backLabel()}</button>
 </div>
 ${isBuiltInRecipe(r) ? "" : `<h2>みんなに公開する</h2>
 <p>このレシピを「みんなが公開したレシピ」に送ります。アプリを使う誰でも見て取り込めるようになります。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。フォルダの名前（${esc((folderById(recipeFolderId(r)) || { name: PICKER_EVERYONE_FOLDER }).name)}）も一緒に公開されます。</p>
@@ -11963,7 +12072,7 @@ function renderTitles() {
   app.innerHTML = `
     <h1 tabindex="-1">わたしの称号</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">レシピ一覧へ戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p>タイマーが最後まで終わると、1杯として数えます。記録を保存しなくても数えます。</p>
     <h2>いまの称号</h2>
     <p>${cur ? `「${esc(cur.name)}」です。` : "まだありません。1杯淹れると、最初の称号が手に入ります。"}</p>
@@ -12035,7 +12144,7 @@ function renderTitleReset() {
   app.innerHTML = `
     <h1 tabindex="-1">称号のリセットと戻し方</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="back">戻る</button></p>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
     <h2>いまの杯数</h2>
     <p>これまでに${stats.count}杯です。${titleNameText(stats.count)}。</p>
     ${undo ? `<h2>直前の数字に戻す</h2>
@@ -12058,7 +12167,7 @@ function renderTitleReset() {
       <li>別のブラウザや別の端末で開いたとき。称号はブラウザごとに別々です。iPhoneでは、Safariとホーム画面のアイコンでも別々です。プライベートブラウズでは、閉じると消えます。</li>
       <li>Safariを使っている日のうち、7日ほどこのページを開かなかったとき。Safariが保存データを消すことがあります。ホーム画面に追加したアイコンから、アプリとして開いている場合は、対象外とされています。</li>
       <li>端末の空き容量がとても少ないとき。ブラウザがデータを消すことがあります。</li>
-      <li>アプリのアドレスが変わったとき（Muse版から今のアドレスに移ったときなど）。前のアドレスのデータは読めないので、バックアップで移してください。</li>
+
     </ul>
     <p>※iPhoneの再起動や、同じアドレスのままアプリが新しくなったときは消えません。</p>
     <p>※対策は次の3つです。ホーム画面のアイコンから開く。設定の「記録のバックアップ」をときどき作る。杯数を控えておいて、消えたら「杯数を入れて戻す」で戻す。</p>
@@ -12548,7 +12657,7 @@ html += `<button type="button" data-act="where">今どこ？（経過時間・�
 const checklistTitle = isDrinkCategory(categoryOf(brew.recipe)) ? "抽出前チェックリスト" : "準備チェックリスト";
 html += `<button type="button" data-act="checklistToggle" aria-expanded="${brew.checklistOpen}">${brew.checklistOpen? `${checklistTitle}を閉じる`: `${checklistTitle}を開く`}</button>`;
   const brewFolder = folderById(recipeFolderId(brew.recipe));
-  html += `<button type="button" data-act="leaveBrew">${brewFolder ? "やめてフォルダへ戻る" : brew.recipe.sampleKey ? "やめて一覧へ戻る" : "やめてみんなのレシピ集へ戻る"}</button>`;
+  html += `<button type="button" data-act="leaveBrew">${brewFolder ? "やめてフォルダへ戻る" : brew.recipe.sampleKey ? "やめてホームへ戻る" : "やめてみんなのレシピ集へ戻る"}</button>`;
   wrap.innerHTML = html;
 }
 function refreshBrewTexts() {

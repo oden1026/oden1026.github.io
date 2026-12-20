@@ -2,6 +2,19 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4 (2026-12-21)
+
+- 見出しを大きな区切りだけにしました。トップは「レシピ一覧」と「その他の機能」だけです。レシピとフォルダは見出しではなくボタンにしたので、見出しジャンプがレシピに止まりません。
+- 「みんなのレシピ集」は、フォルダの名前が見出しで、その下にレシピのボタンが並びます。
+- 「レシピ一覧へ戻る」を「ホームへ戻る」にしました。フォルダやレシピの画面から開いたときは、「フォルダへ戻る」のように戻り先の名前になります。
+- 読み上げ速度の初期値を2.0倍から1.2倍にしました。はじめての人も聞き取りやすい速さです。速く聞きたい人は設定で上げられます。すでに速度を保存している人の設定は変わりません。
+- 「みんなが公開したレシピ」のボタンに、レシピの名前を入れました。
+- 設定の選択肢の名前を短くしました(例: 「シンプル」「詳しく」)。違いや初期値は、その下の説明に書いています。衣装は、選んだ衣装の様子が説明に出ます。
+- 「有名バリスタ」フォルダを「いろいろな淹れ方」にし、レシピの名前とメモから人の名前を外しました。
+- 「Muse版から移ってきた人へ」と、使う人にあまり関係のない長い注意書きを消しました。
+
+English: Headings now mark only the big sections, and recipes and folders are buttons, so heading jumps never stop on a single recipe. Back buttons now say where they go (ホームへ戻る for the top screen). The default speech rate is now 1.2x instead of 2.0x; saved settings are kept. Settings choices have short names with the details in the note below. The barista folder and its recipes no longer carry people's names, and the Muse moving notes and other long notes were removed.
+
 ## 1.3 (2026-12-21)
 
 - 公開したレシピを削除すると、みんなへの公開も取り下げるようにしました。
