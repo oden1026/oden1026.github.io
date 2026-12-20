@@ -3797,6 +3797,7 @@ const DRIPBAG_MEMO_V13_KEY = "coffee-recipe-timer-shared-dripbag-memo-v13";
 // built-in drip bag still carrying the old name exactly is renamed.
 const DRIPBAG_NAMES_V15 = [["スターバックス オリガミ ハウス ブレンド","スターバックス オリガミ"],["ドトール ドリップコーヒー オリジナルブレンド","ドトール オリジナルブレンド"],["ドトール 直火焙煎ドリップ","ドトール 直火焙煎"],["UCC 職人の珈琲 ワンドリップコーヒー","UCC 職人の珈琲"],["UCC 珈琲探究 ドリップコーヒー（カップオン）","UCC 珈琲探究"],["AGF ブレンディ ドリップパック スペシャル・ブレンド","AGF ブレンディ"],["AGF ちょっと贅沢な珈琲店 ドリップパック","AGF ちょっと贅沢な珈琲店"],["小川珈琲 ドリップコーヒー","小川珈琲"],["猿田彦珈琲 ドリップバッグ","猿田彦珈琲"],["キーコーヒー ドリップ オン","キーコーヒー ドリップオン"],["カルディ マイルドカルディ ドリップ","カルディ マイルドカルディ"],["タリーズ ジップス シングルサーブ ハウスブレンド","タリーズ ハウスブレンド"]];
 const DRIPBAG_NAMES_V15_KEY = "coffee-recipe-timer-shared-dripbag-names-v15";
+const DRIPBAG_MORE_V16_KEY = "coffee-recipe-timer-shared-dripbag-more-v16";
 const RECIPE_CATEGORY_LABEL = {
   coffee: "コーヒー",
   tea: "ティー",
@@ -5228,6 +5229,26 @@ function dripBagRecipes(startId, folderId) {
       `お店: タリーズコーヒージャパン。公式の説明は「マグカップにセットしてお湯を注ぐだけ」です。お湯の量、蒸らし、時間、粉の量は、公式のウェブには書かれていません。袋の記載を見て、量を合わせてください。このレシピは、注ぐ合図と外す目安の時刻だけの、アプリの目安です。${DRIPBAG_TEMP_NOTE}特徴: ほどよいボディ、すっきりした酸味、なめらかな飲み口。向いている人: タリーズの定番の味が好きな人。よいところ: マグでそのまま淹れられます。気をつけたいところ: 淹れ方の数字がウェブにありません。出典: tullys.co.jp の商品ページ「ジップス シングルサーブ ハウスブレンド」。`,
       90,
       [[0, null, "マグにセットして、お湯を注ぐ。量は袋の記載に合わせる"], [40, null, "残りのお湯を注ぐ"]]],
+    ["セブンプレミアム オリジナルブレンド", null, 140, "カップに掛けるタイプ",
+      `お店: セブン-イレブン、イトーヨーカドーなど（セブンプレミアム）。公式のウェブには、粉の量と淹れ方が書かれていません。このレシピは、ほかのメーカーに共通する方法（約20秒蒸らし、2〜3回に分けて注ぐ）をもとにした、アプリの目安です。袋に淹れ方が書いてあれば、そちらを優先してください。湯量の約140ミリリットルも目安です。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 芳醇な香りと深いコク。モカブレンドもあります。向いている人: コンビニやスーパーで手軽に買いたい人。よいところ: 近くの店で買いやすいです。気をつけたいところ: 公式の淹れ方がウェブにありません。出典: 7premium.jp の商品ページ「ドリップコーヒー オリジナルブレンド」。`,
+      100,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
+    ["ファミリーマート オリジナルブレンド", null, 140, "カップに掛けるタイプ",
+      `お店: ファミリーマート。公式のウェブには、粉の量と淹れ方が書かれていません。このレシピは、ほかのメーカーに共通する方法（約20秒蒸らし、2〜3回に分けて注ぐ）をもとにした、アプリの目安です。袋に淹れ方が書いてあれば、そちらを優先してください。湯量の約140ミリリットルも目安です。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: アラビカ豆100パーセント。豊かな香りで、コクがありつつすっきりした味わい。向いている人: コンビニで手軽に買いたい人。よいところ: 近くの店で買いやすいです。気をつけたいところ: 公式の淹れ方がウェブにありません。出典: family.co.jp の商品ページ「豊かな香りドリップコーヒー オリジナルブレンド」。`,
+      100,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
+    ["ローソン ドリップコーヒー", 7, 140, "カップに掛けるタイプ、粉7グラム",
+      `お店: ローソン。公式のウェブに淹れ方はありません。このレシピは、ほかのメーカーに共通する方法（約20秒蒸らし、2〜3回に分けて注ぐ）をもとにした、アプリの目安です。袋に淹れ方が書いてあれば、そちらを優先してください。湯量の約140ミリリットルも目安です。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 深いコク。向いている人: コンビニで手軽に買いたい人。よいところ: 近くの店で買いやすいです。気をつけたいところ: 粉が7グラムなので、多く注ぐと薄くなりやすいです。商品が入れ替わることがあり、店頭の商品と違うことがあります。出典: lawson.co.jp の商品情報「深いコクのドリップコーヒー」（7グラム×10袋）。`,
+      100,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 60, ""], [45, 60, ""]]],
+    ["無印良品 オリジナルブレンド", 10, 160, "カップに掛けるタイプ、粉10グラム",
+      `お店: 無印良品。公式の淹れ方: 袋を軽く振って粉を下に寄せ、点線に沿って上を切り取り、カップに掛けます。お湯を2〜3回に分けてゆっくり注ぎ、合計約160〜170ミリリットルです。最初の約20秒の蒸らしは、無印良品の店舗スタッフの記事の淹れ方です。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: ライト、ミディアム、ダークの3つの味から選べます。ダークはブラジルとインドネシアの豆で、コクのある味わいです。向いている人: 好みの濃さで選びたい人。よいところ: 粉が10グラムと多めで、1袋から買えます。気をつけたいところ: 1杯あたりはスーパーの定番より割高です。出典: muji.com の商品説明と、無印良品の店舗スタッフの記事。`,
+      110,
+      [[0, 20, "袋を振って粉を下に寄せてから、少しだけ注いで蒸らす"], [20, 70, ""], [50, 70, ""]]],
+    ["トップバリュ スイートブレンド", 7, 120, "カップに掛けるタイプ、粉7グラム",
+      `お店: イオンなど（トップバリュ）。公式のウェブに淹れ方はありません。商品ページの栄養成分は、1杯分を抽出液120ミリリットルとしています。このレシピは、ほかのメーカーに共通する方法（約20秒蒸らし、2〜3回に分けて注ぐ）をもとにした、アプリの目安です。袋に淹れ方が書いてあれば、そちらを優先してください。${DRIPBAG_SPLIT_NOTE}${DRIPBAG_TEMP_NOTE}特徴: 華やかで厚みのある甘い香り。豆はベトナム、エチオピア、ブラジルです。向いている人: 安く毎日飲みたい人。よいところ: 16袋で本体価格398円と手頃です。気をつけたいところ: 粉が7グラムと少なめです。出典: topvalu.net の商品ページ「甘く香ばしいスイートブレンドドリップコーヒー」。`,
+      90,
+      [[0, 20, "少しだけ注いで蒸らす"], [20, 50, ""], [40, 50, ""]]],
   ];
   return data.map(([name, beanGrams, totalWaterGrams, grindNote, memo, drainSeconds, steps], i) => ({
     id: startId + i,
@@ -5317,6 +5338,7 @@ function loadRecipes() {
         let migratedV13 = false;
         let migratedV14 = false;
         let migratedV15 = false;
+        let migratedV16 = false;
         try {
           migratedV2 = localStorage.getItem(SAMPLES_MIGRATED_KEY) === "1";
           migratedV3 = localStorage.getItem(SAMPLES_V3_KEY) === "1";
@@ -5332,6 +5354,7 @@ function loadRecipes() {
           migratedV13 = localStorage.getItem(DRIPBAG_MEMO_V13_KEY) === "1";
           migratedV14 = localStorage.getItem(BARISTA_NAMES_V14_KEY) === "1";
           migratedV15 = localStorage.getItem(DRIPBAG_NAMES_V15_KEY) === "1";
+          migratedV16 = localStorage.getItem(DRIPBAG_MORE_V16_KEY) === "1";
         } catch (e) {}
         if (!migratedV3) {
           // One-time correction of the built-in samples: drop the old
@@ -5630,6 +5653,26 @@ function loadRecipes() {
             localStorage.setItem(DRIPBAG_NAMES_V15_KEY, "1");
           } catch (e) {}
         }
+        if (!migratedV16) {
+          // One-time addition (2026-12-21): convenience-store, MUJI
+          // and supermarket own-brand drip bags, into the drip-bag
+          // folder. A recipe is added only if its key or exact name is
+          // not here yet; nothing the visitor saved is changed.
+          const dripFolder = ensureFolder(DRIPBAG_FOLDER_NAME);
+          const haveCatalog = new Set(list.map((r) => r && r.catalogKey).filter(Boolean));
+          const names = new Set(list.map((r) => r && r.name));
+          let next = list.reduce((m, x) => Math.max(m, (x && x.id) || 0), 0) + 1;
+          for (const template of dripBagRecipes(0, dripFolder.id)) {
+            if (!haveCatalog.has(template.catalogKey) && !names.has(template.name)) {
+              list = [...list, Object.assign({}, template, { id: next })];
+              next += 1;
+            }
+          }
+          try {
+            localStorage.setItem(RECIPES_KEY, JSON.stringify(list));
+            localStorage.setItem(DRIPBAG_MORE_V16_KEY, "1");
+          } catch (e) {}
+        }
         // Drop anything that is not a recipe object and repair
         // duplicate/missing ids, so damaged stored data can never
         // blank the whole app.
@@ -5679,6 +5722,7 @@ function loadRecipes() {
     localStorage.setItem(DRIPBAG_MEMO_V13_KEY, "1");
     localStorage.setItem(BARISTA_NAMES_V14_KEY, "1");
     localStorage.setItem(DRIPBAG_NAMES_V15_KEY, "1");
+    localStorage.setItem(DRIPBAG_MORE_V16_KEY, "1");
   } catch (e) {}
   return seeded;
 }
@@ -8018,7 +8062,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.5";
+const APP_VERSION = "1.4.6";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8100,7 +8144,7 @@ function renderHowto() {
       <li>みんなのレシピ集: 人ごとのフォルダにレシピをまとめる場所です。フォルダを開かなくても、レシピ名から直接タイマー画面へ進めます。</li>
       <li>みんなが公開したレシピ: みんなのレシピ集の最初のボタンから開きます。アプリを使っている人が公開したレシピを、インターネットから読み込んで、自分のレシピに取り込めます。自分のレシピは、新しいレシピの最後の「みんなに公開」か、書き出しの画面の「みんなに公開する」で公開できます。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。</li>
       <li>表示する種類: トップのピッカーで、コーヒー、ティー、ラテ、フード、お菓子のどれかに絞れます。</li>
-      <li>市販のドリップバッグのレシピ集: トップの「レシピ一覧」の中にあるボタンから開きます。スターバックス、ドトール、UCC、AGF、カルディなどのドリップバッグを、メーカーの公式の淹れ方に合わせて淹れられます。</li>
+      <li>市販のドリップバッグのレシピ集: トップの「レシピ一覧」の中にあるボタンから開きます。スターバックス、ドトール、UCC、AGF、カルディ、コンビニ（セブン-イレブン、ファミリーマート、ローソン）、無印良品、トップバリュなどのドリップバッグを、メーカーの公式の淹れ方に合わせて淹れられます。公式の淹れ方がウェブにないものは、アプリの目安です。</li>
     </ul>
     <p>※レシピと設定は、このブラウザの中に保存されます。別の端末やブラウザへまとめて移すときは、設定の「記録のバックアップ」を使ってください。レシピを1件だけ人に渡すときは、書き出しと読み込みが便利です。</p>
 
@@ -8170,6 +8214,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.6: 市販のドリップバッグに、セブンプレミアム、ファミリーマート、ローソン、無印良品、トップバリュを足しました。</li>
       <li>1.4.5: 「詳しく」の読み上げで、数字の「2」と「5」が伸びないようにしました。5秒前の予告を短くして、注ぐ指示が遅れないようにしました。注ぐときは量を先に言います。</li>
       <li>1.4.4: iPhoneでクイズの効果音が鳴らなかったのを直しました。設定に「クイズの効果音」を足しました。市販のドリップバッグのレシピ名を短くしました。</li>
       <li>1.4.3: クイズの選択肢と文を見直し、不自然な選択肢や日本語を直しました。満点のときの音を大きくしました。</li>
