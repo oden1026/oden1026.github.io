@@ -13,7 +13,7 @@
 - レシピ: コーヒー、ティー、ラテ、フード、お菓子のレシピを作れます。数字は1桁ずつピッカーで選べるので、キーボードで打つ必要がありません。有名バリスタのレシピや、市販のドリップバッグのレシピ集も入っています。
 - 分量の換算: 2人分、3人分や、手持ちの豆の量に合わせて、注ぐ量を自動で計算し直します。
 - 記録: 味の点数、香りや酸味などの評価、テイストメモを残し、次に変えるとよいことを1つ提案します。
-- 共有: レシピを文章で送ったり、「みんなに公開」でアプリを使う人全員に公開したりできます。
+- 共有: レシピを文章で送ったり、「みんなに公開」でアプリを使う人全員に公開したりできます。公開したレシピは、削除すると公開も取り下げられます。
 - おまけ: 400問以上のコーヒークイズ、淹れ方の解説、身近なコーヒー図鑑、淹れるほど増える称号。カフェのマスター(子猫、子犬、ハムスター)には、好きな名前を付けられます。
 
 ### データについて
@@ -30,7 +30,7 @@ A coffee timer that anyone can enjoy, whether or not they can see the screen. It
 - Recipes for coffee, tea, lattes, food, and sweets. Numbers are chosen one digit at a time with pickers, so no typing is needed. Includes recipes from well-known baristas and a collection for store-bought drip bags.
 - Scaling: recalculates every pour for 2 or 3 servings, or for the amount of beans you have.
 - Brew log: rate taste, aroma, acidity and more, keep tasting notes, and get one suggestion for next time.
-- Sharing: send a recipe as text, or publish it so every user of the app can import it.
+- Sharing: send a recipe as text, or publish it so every user of the app can import it. Deleting a published recipe also takes it back.
 - Extras: over 400 coffee quiz questions, brewing guides, a guide to familiar coffee brands, and titles you earn as you brew. You can name the café master (a kitten, puppy, or hamster).
 
 ### Your data
