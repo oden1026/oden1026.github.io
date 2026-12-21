@@ -2,6 +2,13 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.14 (2026-12-21)
+
+- コーヒーを淹れたあとなどに、クイズの正解の音、ハズレの音、お祝いの音が鳴らないことがあったのを直しました。クイズの音を、タイマーと同じ音の通り道で鳴らすようにし、音の準備ができてから鳴らすようにしました。
+- 次の称号まであと1杯になったら、ホームのマスターの最初のひと言で、必ず予告するようにしました。称号の名前は、手に入れるまで秘密のままです。
+
+English: Fixed quiz sounds going silent (for example after a brew) on iPhone. The home master now always gives notice one cup before a new title.
+
 ## 1.4.13 (2026-12-21)
 
 - 始まりの音の初期値を「カップの音風」に、締めの音の初期値を「風鈴」にしました。設定を保存したことがある人は、選んでいた音がそのまま残ります。

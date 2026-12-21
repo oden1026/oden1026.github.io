@@ -1985,33 +1985,56 @@ function playDrainSound() {
 // near-silent loop). The quiz starts the same silent loop on a tap
 // and stops it when the quiz screen is left. With "鳴らさない" in the
 // settings, the quiz makes no sound at all.
-let quizSilentAudio = null;
+// 1.4.14: the quiz uses the timer's own media element (trackElement)
+// for this silent loop, not a second one. After a brew, iPhone Safari
+// could refuse a second element or let the two fight over the audio
+// session, and the quiz sounds went silent (2026-12-21, kaito).
 function quizSoundOn() {
     return settings.quizSound !== "off";
+}
+function brewHoldsTrack() {
+    return !!(brew && (brew.status === "running" || brew.starting));
 }
 function startQuizAudio() {
     if (!quizSoundOn())
         return null;
     const ctx = ensureAudio();
-    try {
-        if (!quizSilentAudio) {
-            quizSilentAudio = new Audio(getSilentWavUrl());
-            quizSilentAudio.loop = true;
+    if (!brewHoldsTrack()) {
+        try {
+            const a = trackElement();
+            if (a.dataset.kind !== "silent") {
+                a.loop = true;
+                a.src = getSilentWavUrl();
+                a.dataset.kind = "silent";
+                delete a.dataset.url;
+            }
+            if (a.paused) {
+                const p = a.play();
+                if (p && p.catch) p.catch(() => {});
+            }
         }
-        if (quizSilentAudio.paused) {
-            const p = quizSilentAudio.play();
-            if (p && p.catch) p.catch(() => {});
+        catch {
+            // No media element; Web Audio alone is still tried.
         }
-    }
-    catch {
-        // No media element; Web Audio alone is still tried.
     }
     return ctx;
 }
 function stopQuizAudio() {
-    if (quizSilentAudio && !quizSilentAudio.paused) {
-        try { quizSilentAudio.pause(); } catch { /* ignore */ }
+    if (brewHoldsTrack() || !brewTrackAudio || brewTrackAudio.dataset.kind !== "silent") return;
+    if (!brewTrackAudio.paused) {
+        try { brewTrackAudio.pause(); } catch { /* ignore */ }
     }
+}
+// Plays a quiz sound once the audio clock is really running: after a
+// brew or a screen lock the context can be suspended or "interrupted",
+// and a sound laid out on a stopped clock may never be heard.
+function whenQuizAudioRuns(ctx, play) {
+    if (!ctx) return;
+    if (ctx.state === "running") { play(); return; }
+    let done = false;
+    const go = () => { if (!done) { done = true; play(); } };
+    try { ctx.resume().then(go, go); } catch { go(); }
+    setTimeout(go, 400);
 }
 function playQuizPinpon() {
     beep(1568, 0, 0.14, 0.26, "sine");
@@ -2067,17 +2090,17 @@ function playQuizFanfare(tier, delaySec) {
     }
 }
 function playQuizCorrectSound() {
-    if (!startQuizAudio()) return;
-    playQuizPinpon();
+    whenQuizAudioRuns(startQuizAudio(), playQuizPinpon);
 }
 function playQuizMissSound() {
-    if (!startQuizAudio()) return;
-    playQuizWrongSound();
+    whenQuizAudioRuns(startQuizAudio(), playQuizWrongSound);
 }
 // The cute angry bear's sound for a 0-3 result: short pun-pun
 // squeaks over soft thumps, cross but never harsh.
 function playQuizBearSound() {
-    if (!startQuizAudio()) return;
+    whenQuizAudioRuns(startQuizAudio(), playQuizBearTones);
+}
+function playQuizBearTones() {
     [[0, 880], [0.18, 740], [0.36, 880], [0.54, 660]].forEach(([at, freq]) =>
         beep(freq, at, 0.15, 0.2, "triangle"));
     [0.09, 0.45, 0.72].forEach((at) => beep(180, at, 0.16, 0.22, "sine"));
@@ -2090,7 +2113,9 @@ function playQuizBearSound() {
 // bass. Each pattern has its own message and illustration tempo
 // on the result screen (QUIZ_PERFECT_PATTERNS).
 function playQuizPerfectSound(pattern) {
-    if (!startQuizAudio()) return;
+    whenQuizAudioRuns(startQuizAudio(), () => playQuizPerfectTones(pattern));
+}
+function playQuizPerfectTones(pattern) {
     if (pattern === 1) {
         [1568, 2093, 2637, 2093, 1568, 2093, 2637, 3136].forEach((freq, i) =>
             beep(freq, i * 0.14, 0.5, 0.26, "sine"));
@@ -4884,9 +4909,23 @@ function refreshMasterState() {
     titleStats.pendingTitle = "";
     saveBrewStats(titleStats);
   }
-  // Now and then the master mentions the title and the next one.
+  // One cup before a new title, the first free line is always the
+  // advance notice, once for that count (the title's name stays a
+  // secret). Before 1.4.14 it was left to the 8% roll below and could
+  // take ten taps to come up (2026-12-21, kaito).
+  const upcoming = nextTitleFor(titleStats.count);
+  const oneToGo = titleStats.count >= 1 && !!upcoming && upcoming.at - titleStats.count === 1;
+  if (!line && oneToGo && titleStats.teaseShownAt !== titleStats.count) {
+    line = tone === "cute"
+      ? "次の一杯で、新しい称号だよ！どんな称号かは、淹れてからのお楽しみ"
+      : "次の一杯で、新しい称号です。どんな称号かは、淹れてからのお楽しみです";
+    titleStats.teaseShownAt = titleStats.count;
+    saveBrewStats(titleStats);
+  }
+  // Now and then the master mentions the title and the next one
+  // (more often while the next title is one cup away).
   const curTitle = titleFor(titleStats.count);
-  if (!line && curTitle && Math.random() < 0.08) {
+  if (!line && curTitle && Math.random() < (oneToGo ? 0.25 : 0.08)) {
     const nextTitle = nextTitleFor(titleStats.count);
     line = nextTitle
       ? `いまの称号は「${curTitle.name}」。次の称号まで、あと${nextTitle.at - titleStats.count}杯だよ`
@@ -4936,10 +4975,21 @@ function currentMasterState() {
       masterState.dateKey !== masterDateKey(now) ||
       masterState.band !== masterTimeBand(now) ||
       masterState.season !== masterSeason(now) ||
-      (masterState.event ? masterState.event.id : null) !== (event ? event.id : null)) {
+      (masterState.event ? masterState.event.id : null) !== (event ? event.id : null) ||
+      masterNewsDue()) {
     return refreshMasterState();
   }
   return masterState;
+}
+// News the master owes the reader (a lucky cup, a milestone word, a
+// new title, or the one-cup-to-go title notice): the line is renewed
+// as soon as the home screen is shown again, so it is the first line
+// heard, not one tap later (1.4.14).
+function masterNewsDue() {
+  const s = loadBrewStats();
+  if (s.pendingLucky || s.pendingWord || s.pendingTitle) return true;
+  const next = nextTitleFor(s.count);
+  return s.count >= 1 && !!next && next.at - s.count === 1 && s.teaseShownAt !== s.count;
 }
 function applyDisplaySettings() {
   document.body.dataset.textSize = settings.textSize || "standard";
@@ -8245,7 +8295,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.13";
+const APP_VERSION = "1.4.14";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8397,6 +8447,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.14: コーヒーを淹れたあとなどに、クイズの正解の音やお祝いの音が鳴らないことがあったのを直しました。次の称号まであと1杯になったら、ホームのマスターの最初のひと言で、必ず予告するようにしました。</li>
       <li>1.4.13: 始まりの音の初期値を「カップの音風」、締めの音の初期値を「風鈴」にしました。自分で選んだ音はそのままです。</li>
       <li>1.4.12: 5秒前の予告を、短い合図の音「ピロン」のあとに「次、40グラム。」と言う形にしました。</li>
       <li>1.4.11: 説明が詳しくのときの5秒前の予告を「5秒、40グラム注いで。」にしました。</li>
@@ -12306,6 +12357,8 @@ function cleanBrewStats(raw) {
     pendingTitle: raw && typeof raw.pendingTitle === "string" ? raw.pendingTitle : "",
     pendingLucky: raw && Number.isFinite(Number(raw.pendingLucky)) && LUCKY_CUPS[Number(raw.pendingLucky)] ? Number(raw.pendingLucky) : 0,
     pendingWord: raw && Number.isFinite(Number(raw.pendingWord)) && MILESTONE_WORDS[Number(raw.pendingWord)] ? Number(raw.pendingWord) : 0,
+    // The cup count at which the one-cup-to-go title notice was said.
+    teaseShownAt: raw && Number.isFinite(Number(raw.teaseShownAt)) ? Number(raw.teaseShownAt) : -1,
   };
 }
 function loadBrewStats() {
