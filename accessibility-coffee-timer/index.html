@@ -3637,15 +3637,15 @@ function loadSettings() {
                     parsed.commentFrequency === "sparing"
                     ? parsed.commentFrequency
                     : "normal",
-                startSound: ["none", "pianoArpeggio", "guitarPower", "windChime",
+                startSound: ["none", "doorbell", "pianoArpeggio", "guitarPower", "windChime",
                     "schoolChime", "kissatenBell", "grinder", "cup", "applause"].includes(parsed.startSound)
                     ? parsed.startSound
-                    : "doorbell",
+                    : "cup",
                 closingSound: ["none", "pianoG7", "guitar", "doorbell",
                     "pianoGlissando", "windChime", "kissatenBell", "grinder",
-                    "cup", "applause"].includes(parsed.closingSound)
+                    "cup", "applause", "piano"].includes(parsed.closingSound)
                     ? parsed.closingSound
-                    : "piano",
+                    : "windChime",
                 // The brewing character: kitten by default. Whether it is
                 // shown at all is the display mode's job, above.
                 imageCharacter: savedCharacter || "kitten",
@@ -3691,8 +3691,8 @@ function loadSettings() {
         tickTimbre: "standard",
         commentMode: "none",
         commentFrequency: "normal",
-        startSound: "doorbell",
-        closingSound: "piano",
+        startSound: "cup",
+        closingSound: "windChime",
         imageCharacter: "kitten",
         characterNames: cleanCharacterNames(null),
         showCharacterName: true,
@@ -8245,7 +8245,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.12";
+const APP_VERSION = "1.4.13";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8269,14 +8269,14 @@ function renderHowto() {
     <h2>音と声の意味</h2>
     <p>開始から終わりまで、聞こえる順に並べています。</p>
     <ol>
-      <li>始まりの音（初期値はチリンチリン）: 開始を押した合図です。まだ注ぎません。</li>
+      <li>始まりの音（初期値はカップの音風）: 開始を押した合図です。まだ注ぎません。</li>
       <li>「最初の指示は35まで。」（説明が詳しくのときは「最初の指示は35グラム。」）: 最初に注ぐ量を先に伝えます。ケトルを構えて待ちます。</li>
       <li>開始の合図（ピロリーン）: 声のすぐあとに鳴ります。ここがタイマーの0秒です。注ぎ始めます。合図と同時に「35まで。」（説明が詳しくのときは「35グラム注いで。」）ともう一度言います。レシピに注ぎ方のメモがあれば、そのあとに続けて読みます。</li>
       <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、いつもの高さの長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図と声」も選べます。</li>
       <li>予告: 次の指示の5秒前に、短い合図の音「ピロン」のあとで、次の指示を言葉で言います。「次、75まで。」（説明が詳しくのときは「次、40グラム。」）。まだ注ぎません。ケトルを構えて待ちます。</li>
       <li>指示「75まで。」: スケールの表示が75になるまで注ぎます。数字は、それまでに注いだ合計です。</li>
       <li>落ち切りの音（ぴろぴろりーん）と「落ち切りです。」: お湯が落ち切る時刻です。ドリッパーを外す目安にしてください。</li>
-      <li>締めのひと言と締めの音: 全部終わった合図です。</li>
+      <li>締めのひと言と締めの音（初期値は風鈴）: 全部終わった合図です。</li>
     </ol>
     <p>※サンプルレシピ1の流れ: 0秒で35まで、30秒で75まで、1分で115まで、1分30秒で170まで、2分で230まで注ぎ、3分で落ち切りです。</p>
     <p>※声と合図が重なりそうなときは、合図が鳴り終わるのを待って、1秒ほど遅れて読みます。</p>
@@ -8397,6 +8397,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.13: 始まりの音の初期値を「カップの音風」、締めの音の初期値を「風鈴」にしました。自分で選んだ音はそのままです。</li>
       <li>1.4.12: 5秒前の予告を、短い合図の音「ピロン」のあとに「次、40グラム。」と言う形にしました。</li>
       <li>1.4.11: 説明が詳しくのときの5秒前の予告を「5秒、40グラム注いで。」にしました。</li>
       <li>1.4.10: 注ぎ始めの合図と同時に、どのレシピでも「35グラム注いで。」のように注ぐ量を言うようにしました。レシピのメモはそのあとに読みます。左上にホームへ戻る、その横に画面の名前を並べました。</li>

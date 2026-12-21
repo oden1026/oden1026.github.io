@@ -2,6 +2,12 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.13 (2026-12-21)
+
+- 始まりの音の初期値を「カップの音風」に、締めの音の初期値を「風鈴」にしました。設定を保存したことがある人は、選んでいた音がそのまま残ります。
+
+English: New defaults: the cup sound to start, the wind chime to close.
+
 ## 1.4.12 (2026-12-21)
 
 - 5秒前の予告を変えました。短い合図の音「ピロン」が鳴ったあと、「次、40グラム。」（シンプルのときは「次、75まで。」）と言います。「5秒」という言葉は、5秒間注ぐのかと迷いやすいので、やめました。
