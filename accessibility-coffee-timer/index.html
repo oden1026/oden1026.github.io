@@ -2651,6 +2651,28 @@ const CLOSING_SOUND_DEFS = [
         schedule: scheduleGrinder,
     },
     {
+        // Not offered in the settings: played instead of the chosen
+        // closing sound on the cup that earns a new title (1.4.15).
+        id: "titleFanfare",
+        hidden: true,
+        label: "お祝いのファンファーレ",
+        description: "称号を手に入れた一杯だけに鳴る、お祝いの締めの音です。",
+        durationSec: 3.6,
+        schedule: (ctx, delay, registry) => {
+            const v = 0.17;
+            // ソ・ソ・ソ・ドー、ソ・ド・ミー, then a held ド・ミ・ソ・ド.
+            [[392, 0, 0.12], [392, 0.14, 0.12], [392, 0.28, 0.12], [523.25, 0.42, 0.42],
+             [392, 0.9, 0.12], [523.25, 1.04, 0.12], [659.25, 1.18, 0.3]].forEach(([freq, at, dur]) => {
+                scheduleTone(ctx, freq, delay + at, dur, v, registry, "triangle");
+                scheduleTone(ctx, freq * 2, delay + at, dur, v * 0.25, registry, "sine");
+            });
+            [523.25, 659.25, 783.99, 1046.5].forEach((freq) =>
+                scheduleTone(ctx, freq, delay + 1.5, 1.9, v * 0.75, registry, "triangle"));
+            [[2093, 1.55], [2637, 1.75], [3136, 1.95]].forEach(([freq, at]) =>
+                scheduleBellNote(ctx, freq, delay + at, 1.4, 0.05, registry));
+        },
+    },
+    {
         id: "none",
         label: "なし",
         description: "締めの音は鳴りません。最後の一言だけ言います。",
@@ -2667,6 +2689,12 @@ function closingSoundDef(id) {
 }
 function startSoundLabel(id) {
     return startSoundDef(id).label;
+}
+// The closing sound a brew plays: the chosen one, or the celebration
+// fanfare on the cup that earns a new title (「なし」 stays silent).
+function closingVariantOf(b) {
+    if (settings.closingSound === "none") return "none";
+    return b && b.titleCup ? "titleFanfare" : settings.closingSound;
 }
 function closingSoundLabel(id) {
     return closingSoundDef(id).label;
@@ -4889,8 +4917,13 @@ function refreshMasterState() {
     line = pickRandom(greetingPool);
     masterGreetingShownKey = greetingKey;
   }
-  // A repdigit cup's word, then a new title, each once.
+  // A new title first (1.4.15), then a repdigit cup's word, each once.
   const titleStats = loadBrewStats();
+  if (!line && titleStats.pendingTitle) {
+    line = titleCheerLine(titleStats.pendingTitle, tone);
+    titleStats.pendingTitle = "";
+    saveBrewStats(titleStats);
+  }
   if (!line && titleStats.pendingLucky) {
     const luck = LUCKY_CUPS[titleStats.pendingLucky] || {};
     line = (settings.imageCharacter === "kitten" && luck.masterKitten) || luck.master || "";
@@ -4900,13 +4933,6 @@ function refreshMasterState() {
   if (!line && titleStats.pendingWord) {
     line = (MILESTONE_WORDS[titleStats.pendingWord] || {}).master || "";
     titleStats.pendingWord = 0;
-    saveBrewStats(titleStats);
-  }
-  if (!line && titleStats.pendingTitle) {
-    line = tone === "cute"
-      ? `称号「${titleStats.pendingTitle}」、おめでとう！これからも一緒に淹れようね`
-      : `称号「${titleStats.pendingTitle}」、おめでとうございます。いい一杯を重ねてきましたね`;
-    titleStats.pendingTitle = "";
     saveBrewStats(titleStats);
   }
   // One cup before a new title, the first free line is always the
@@ -8295,7 +8321,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.14";
+const APP_VERSION = "1.4.15";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8447,6 +8473,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.15: 称号を手に入れたら、ホームのマスターがお祝いのひと言を言うようにしました。称号を手に入れる一杯だけ、締めの音がお祝いのファンファーレになります。</li>
       <li>1.4.14: コーヒーを淹れたあとなどに、クイズの正解の音やお祝いの音が鳴らないことがあったのを直しました。次の称号まであと1杯になったら、ホームのマスターの最初のひと言で、必ず予告するようにしました。</li>
       <li>1.4.13: 始まりの音の初期値を「カップの音風」、締めの音の初期値を「風鈴」にしました。自分で選んだ音はそのままです。</li>
       <li>1.4.12: 5秒前の予告を、短い合図の音「ピロン」のあとに「次、40グラム。」と言う形にしました。</li>
@@ -10791,7 +10818,7 @@ function renderSettings() {
       <p class="setting-label"><label for="closingSound">締めの音</label></p>
       <p class="picker-row">
       <select id="closingSound" name="closingSound">
-        ${optionsHtml(CLOSING_SOUND_DEFS.map((d) => [d.id, d.label]), s.closingSound)}
+        ${optionsHtml(CLOSING_SOUND_DEFS.filter((d) => !d.hidden).map((d) => [d.id, d.label]), s.closingSound)}
       </select>
       <button type="button" data-act="tryClosing" aria-label="締めの音を試聴">試聴</button></p>
       <p class="setting-note" id="closingSoundDesc">※${esc(closingSoundDef(s.closingSound).description)}</p>
@@ -12008,6 +12035,9 @@ function newBrew(recipe) {
     startTimeout: null,
     slots: buildCommentSlots(effectiveRecipe, settings),
     restored: !!restore,
+    // This brew, if it reaches the end, earns a new title: its closing
+    // sound becomes the celebration fanfare (1.4.15).
+    titleCup: titleEarnedByNextCup(),
   };
   if (b.closingFired) {
     // The closing sequence was already under way when this brew was
@@ -12016,7 +12046,7 @@ function newBrew(recipe) {
     // reaches "finished" instead of running forever.
     const soundAt = closingSoundAt(effectiveRecipe,
       effectiveSpeechRate(settings.rate, settings.voiceStyle), b.closingComment);
-    b.closingFinishAt = soundAt + closingSoundDef(settings.closingSound).durationSec + 0.3;
+    b.closingFinishAt = soundAt + closingSoundDef(closingVariantOf(b)).durationSec + 0.3;
     const restoredElapsed = b.status === "running" && b.segmentStart
       ? b.base + Math.max(0, (Date.now() - b.segmentStart) / 1000)
       : b.base;
@@ -12318,6 +12348,153 @@ const LUCKY_CUPS = {
   999: { text: "999杯目。なんだか、虹色の予感がします。",
     master: "999杯目…なんだか虹色の予感がするよ" },
 };
+// The master's congratulation on the home screen after a new title
+// (1.4.15, kaito's request): 「〇〇になったんだね」, a cheer to keep going,
+// a playful 「進化したのか」 or 「やってきた」. {n} is the title's name.
+// Each title has its own lines; the general lines fit any title, and
+// the kitten lines are used only when the kitten is the master.
+const TITLE_CHEER_GENERAL = {
+  cute: [
+    "「{n}」になったんだね！これからも一緒に、いい一杯を重ねていこうね",
+    "おめでとう！今日から「{n}」だよ。次の一杯が、もっと楽しみになるね",
+    "「{n}」に進化したのか…！昨日までとは、手つきが違って見えるよ",
+    "「{n}」がやってきた！なんだか、お店の空気まで変わった気がするよ",
+    "称号「{n}」、ゲットだね！積み重ねてきた一杯一杯のおかげだよ",
+    "じゃじゃーん、「{n}」の誕生です！この調子で、次の称号も目指しちゃおう",
+    "「{n}」になったんだね。肩書きに負けない一杯、これからも見せてね",
+    "レベルアップの音、聞こえた？「{n}」に進化したよ！",
+  ],
+  calm: [
+    "「{n}」になられたのですね。おめでとうございます。これからも、いい一杯を重ねていきましょう",
+    "称号「{n}」、おめでとうございます。一杯ずつの積み重ねが、ちゃんと形になりましたね",
+    "今日から「{n}」ですね。その名にふさわしい一杯を、楽しみにしています",
+    "「{n}」への進化、おめでとうございます。次の一杯は、きっともっとおいしくなります",
+    "「{n}」がお店にやってきましたね。ようこそ、と申し上げたい気分です",
+  ],
+  kitten: [
+    "「{n}」がやってきたにゃ！今日はお祝いに、しっぽをふりふりするにゃ",
+    "「{n}」に進化したにゃ！うれしくて、ひげがぴんと立ってるにゃ",
+    "おめでとうにゃ！「{n}」の一杯、ちょっとだけ香りを分けてほしいにゃ",
+    "「{n}」になったんだにゃ。これからも一緒に淹れるにゃー",
+    "ごろごろ…うれしくて喉が鳴っちゃうにゃ。「{n}」、おめでとうにゃ！",
+  ],
+};
+const TITLE_CHEER_LINES = {
+  1: {
+    cute: ["「はじめの一杯」、おめでとう！ここから、あなたのコーヒー物語が始まるよ",
+      "最初の称号「はじめの一杯」だね！一杯目の香り、きっとずっと覚えてるよ"],
+    calm: ["記念すべき最初の称号、「はじめの一杯」です。ここから、ゆっくり育てていきましょう"],
+  },
+  10: {
+    cute: ["「コーヒー見習い」になったんだね！エプロンの紐をきゅっと締めて、次の一杯も行こう",
+      "見習い入門、おめでとう！10杯分の経験が、もう手に染みこんでるよ",
+      "「はじめの一杯」から「コーヒー見習い」に進化したのか！成長が早いね"],
+    calm: ["10杯目で「コーヒー見習い」ですね。ここからが、いちばん伸びる時期です"],
+  },
+  30: {
+    cute: ["「ドリップ好き」になったんだね！もう、お湯を注ぐ時間が待ち遠しいでしょ",
+      "30杯淹れたら、もう立派な「ドリップ好き」。好きこそものの上手なれ、だよ"],
+    calm: ["「ドリップ好き」、おめでとうございます。好きな気持ちが、いちばんの上達のもとです"],
+  },
+  50: {
+    cute: ["「香りの探検家」に進化したのか！次はどんな香りを見つけに行く？",
+      "探検隊の出発だ！「香りの探検家」、おめでとう。華やかな豆の国まで行っちゃおう"],
+    calm: ["「香りの探検家」ですね。まだ出会っていない香りへ、ぜひ旅をしてみてください"],
+  },
+  70: {
+    cute: ["「豆の目利き」になったんだね！豆を選ぶ目つきが、もうプロだよ",
+      "豆たちがざわざわしてるよ。「豆の目利き」がやってきたって！"],
+    calm: ["「豆の目利き」、おめでとうございます。豆選びが、ますます楽しくなりますね"],
+  },
+  77: {
+    cute: ["「幸運バリスタ」になったんだね！77杯目の幸運、まだまだ続きそうだよ",
+      "ラッキーセブンが二つ並んで、「幸運バリスタ」に進化！今日はいいことありそう"],
+    calm: ["77杯目で「幸運バリスタ」ですね。この幸運は、次の一杯にもきっと注がれます"],
+  },
+  100: {
+    cute: ["ついに100杯！「一人前のバリスタ」になったんだね。胸を張っていいよ",
+      "「一人前のバリスタ」がやってきた！見習いだったころが、なつかしいね"],
+    calm: ["100杯、本当におめでとうございます。今日から「一人前のバリスタ」です"],
+  },
+  200: {
+    cute: ["「腕利きバリスタ」に進化したのか！その腕前、ちょっと見せてもらってもいい？",
+      "200杯の腕は本物だね。「腕利きバリスタ」、おめでとう！"],
+    calm: ["「腕利きバリスタ」、おめでとうございます。いつも同じようにおいしいことが、何よりの腕の証です"],
+  },
+  300: {
+    cute: ["「ハンドドリップの職人」になったんだね！注ぐ手に、もう迷いがないよ",
+      "職人の称号、来たー！300杯分の注ぎが、ちゃんと手に残ってるね"],
+    calm: ["「ハンドドリップの職人」ですね。細いお湯の一筋に、技が宿ってきました"],
+  },
+  400: {
+    cute: ["「喫茶の主」になったんだね！このお店、そろそろあなたに任せちゃおうかな",
+      "常連さんが「主」って呼びに来たよ。「喫茶の主」、おめでとう！"],
+    calm: ["「喫茶の主」、おめでとうございます。カウンターの奥が、よく似合いそうです"],
+  },
+  500: {
+    cute: ["「コーヒーマスター」に進化したのか！…あれ、マスターが二人になっちゃった",
+      "500杯！ようこそ「コーヒーマスター」の世界へ。これからはマスター仲間だね"],
+    calm: ["「コーヒーマスター」、おめでとうございます。同じ肩書きの者として、とてもうれしいです"],
+  },
+  700: {
+    cute: ["「コーヒー名人」になったんだね！名人の一杯、ひと口もらってもいい？",
+      "700杯の名人技、ここに誕生！次の大台まで、一緒に走ろう"],
+    calm: ["「コーヒー名人」ですね。名人の一杯は、淹れる姿まで美しいものです"],
+  },
+  777: {
+    cute: ["「鬼がかったコーヒーマスター」になったんだね！今日の一杯、鬼がかってるよ",
+      "777杯目でこの称号…これはもう、運も実力のうちだね！"],
+    calm: ["「鬼がかったコーヒーマスター」、おめでとうございます。7が三つ並ぶ日は、そうそうありません"],
+  },
+  900: {
+    cute: ["「王手の達人マスター」になったんだね！伝説まで、あと少しの王手だよ",
+      "王手、かかりました！「王手の達人マスター」、おめでとう"],
+    calm: ["「王手の達人マスター」ですね。あの大台が、すぐそこに見えてきました"],
+  },
+  1000: {
+    cute: ["1000杯…！「伝説のマスター」の誕生だよ。今日のことは、ずっと語り継ぐね",
+      "ついに伝説になったんだね！「伝説のマスター」、本当に本当におめでとう"],
+    calm: ["1000杯、「伝説のマスター」です。ここまでの一杯一杯に、心から拍手を"],
+  },
+  3000: {
+    cute: ["「珈琲仙人」に進化したのか！もう霞じゃなくて、コーヒーを飲んで生きてるでしょ",
+      "山の上から「珈琲仙人」がやってきた！ありがたや、ありがたや"],
+    calm: ["「珈琲仙人」、おめでとうございます。湯気の向こうに、悟りが見えてきそうです"],
+  },
+  5000: {
+    cute: ["「コーヒーの神様に愛されし者」になったんだね！神様、きっと毎朝のぞきに来てるよ",
+      "5000杯…神様もびっくりだよ。これからも、いっぱい愛されちゃおう"],
+    calm: ["「コーヒーの神様に愛されし者」、おめでとうございます。その愛は、一杯ずつ積み上げた証です"],
+  },
+  7000: {
+    cute: ["「雲の上の珈琲神」に進化したのか！雲の上から、湯気が見えるよ",
+      "珈琲神さまが、ついにご降臨！7000杯、おめでとう"],
+    calm: ["「雲の上の珈琲神」ですね。もはや、見上げることしかできません"],
+  },
+  10000: {
+    cute: ["「宇宙一のコーヒーマスター」になったんだね！宇宙中のコーヒー好きが拍手してるよ",
+      "一万杯…！宇宙一の称号、本当におめでとう。次は銀河の外まで淹れに行こう"],
+    calm: ["「宇宙一のコーヒーマスター」、おめでとうございます。一万杯の旅を、心から尊敬します"],
+  },
+};
+// About half the time the title's own line, otherwise a general one
+// (the kitten's own lines when the kitten is the master).
+function titleCheerLine(name, tone) {
+  const title = BARISTA_TITLES.find((x) => x.name === name);
+  const own = title && TITLE_CHEER_LINES[title.at] ? TITLE_CHEER_LINES[title.at][tone] || [] : [];
+  const kitten = settings.imageCharacter === "kitten";
+  const general = kitten && Math.random() < 0.6 ? TITLE_CHEER_GENERAL.kitten : TITLE_CHEER_GENERAL[tone];
+  const pool = own.length && Math.random() < 0.5 ? own : general;
+  return pickRandom(pool).split("{n}").join(name);
+}
+
+// Whether finishing one more brew now would earn a new title.
+function titleEarnedByNextCup() {
+  const s = loadBrewStats();
+  const before = titleFor(s.count);
+  const after = titleFor(s.count + 1);
+  return !!after && (!before || after.at !== before.at);
+}
 function titleFor(count) {
   let found = null;
   for (const t of BARISTA_TITLES) if (count >= t.at) found = t;
@@ -12395,7 +12572,9 @@ function countFinishedBrew() {
   const newTitle = after && (!before || after.at !== before.at) ? after : null;
   const lucky = LUCKY_CUPS[stats.count] || null;
   const celebrate = !!lucky || CELEBRATE_CUPS.has(stats.count);
-  if (newTitle && celebrate) stats.pendingTitle = newTitle.name;
+  // Every new title gets the master's congratulation on the home
+  // screen (1.4.15; before, only the celebrated cups did).
+  if (newTitle) stats.pendingTitle = newTitle.name;
   if (lucky) stats.pendingLucky = stats.count;
   const word = !lucky && !newTitle ? MILESTONE_WORDS[stats.count] || null : null;
   if (word) stats.pendingWord = stats.count;
@@ -13293,7 +13472,7 @@ async function startSoundPreview() {
     key: ev.key, kind: ev.key.split(":")[0], at: ev.at, text: ev.text,
     start: ev.at < 1.5 ? ev.at : voiceStartFor(r, ev.at, ev.text), end: null,
   }));
-  const closingAt = settings.closingSound !== "none" ? closingSoundAt(r, rate, "") : null;
+  const closingAt = closingVariantOf(brew) !== "none" ? closingSoundAt(r, rate, "") : null;
   let end = Math.max(tickLimit(r) + 1.5, closingAt != null ? closingAt + 3.5 : 0);
   events.forEach((e) => { end = Math.max(end, e.start + voiceSecondsFor(e.text) + 1); });
   if (!(end > 0) || end > TRACK_MAX_SEC) {
@@ -13315,7 +13494,7 @@ async function startSoundPreview() {
   }
   if (r.drainSeconds != null)
     for (const t of drainTones()) scheduleTone(off, t.freq, r.drainSeconds + t.offsetSec, t.durSec, t.volume, reg, t.type);
-  if (closingAt != null) scheduleClosingSound(off, settings.closingSound, closingAt, reg);
+  if (closingAt != null) scheduleClosingSound(off, closingVariantOf(brew), closingAt, reg);
   if (speaking) {
     const def = voiceStyleDef(settings.voiceStyle);
     let buffer = null;
@@ -13468,8 +13647,8 @@ async function buildBrewTrack(thisBrew) {
   }
   if (r.drainSeconds != null)
     for (const t of drainTones()) scheduleTone(off, t.freq, r.drainSeconds + t.offsetSec, t.durSec, t.volume, reg, t.type);
-  const hasClosing = settings.closingSound !== "none";
-  if (hasClosing) scheduleClosingSound(off, settings.closingSound, closingSoundAt(r, rate, comment), reg);
+  const hasClosing = closingVariantOf(brew) !== "none";
+  if (hasClosing) scheduleClosingSound(off, closingVariantOf(brew), closingSoundAt(r, rate, comment), reg);
   const keys = new Set();
   if (autoSpeechOn()) {
     const def = voiceStyleDef(settings.voiceStyle);
@@ -13812,11 +13991,11 @@ function scheduleAllSounds() {
     const delay = r.drainSeconds - now;
     if (delay > 0.03) for (const t of drainTones()) scheduleTone(ctx, t.freq, delay + t.offsetSec, t.durSec, t.volume, reg, t.type);
   }
-  if (settings.closingSound !== "none" && !brew.closingSoundPlayed) {
+  if (closingVariantOf(brew) !== "none" && !brew.closingSoundPlayed) {
     const soundAt = closingSoundAt(r, effectiveSpeechRate(settings.rate, settings.voiceStyle), brew.closingComment);
     const delay = soundAt - now;
     if (delay > 0.03) {
-      scheduleClosingSound(ctx, settings.closingSound, delay, reg);
+      scheduleClosingSound(ctx, closingVariantOf(brew), delay, reg);
       brew.scheduledClosing = true;
     }
   }
@@ -13928,7 +14107,7 @@ function drawBeginnerComment(slot, maxSeconds) {
 function closingFinishAtFor(recipe, comment) {
   return closingSoundAt(recipe,
     effectiveSpeechRate(settings.rate, settings.voiceStyle), comment) +
-    closingSoundDef(settings.closingSound).durationSec + 0.3;
+    closingSoundDef(closingVariantOf(brew)).durationSec + 0.3;
 }
 function finishBrew() {
   if (!brew || brew.status !== "running") return;
@@ -13937,7 +14116,7 @@ function finishBrew() {
   if (!brew.titleInfo) {
     brew.titleInfo = countFinishedBrew();
     if (brew.titleInfo.lucky && brew.titleInfo.lucky.big) playJackpotChime();
-    else if (brew.titleInfo.celebrate) playTitleChime();
+    else if (brew.titleInfo.celebrate && closingVariantOf(brew) !== "titleFanfare") playTitleChime();
   }
   stopTicking();
   cancelScheduled();
@@ -13964,7 +14143,7 @@ function fireClosing(now) {
   if (brew.recipe.drainSeconds == null) signalVibrate([500, 180, 500]);
   updateRecordArea();
   persistBrew();
-  if (settings.closingSound !== "none" && !brew.closingSoundPlayed && !brew.scheduledClosing) {
+  if (closingVariantOf(brew) !== "none" && !brew.closingSoundPlayed && !brew.scheduledClosing) {
     const delayMs = (estimateSpeechSeconds(brew.closingComment, effectiveSpeechRate(settings.rate, settings.voiceStyle)) + 0.1) * 1000;
     const thisBrew = brew;
     setTimeout(() => {
@@ -13972,7 +14151,7 @@ function fireClosing(now) {
       // closing sound after resume instead.
       if (brew === thisBrew && brew.status === "running" && !brew.closingSoundPlayed) {
         brew.closingSoundPlayed = true;
-        playClosingSound(settings.closingSound);
+        playClosingSound(closingVariantOf(brew));
         persistBrew();
       }
     }, autoSpeechOn() ? delayMs : 100);
@@ -14107,7 +14286,7 @@ function tick() {
       brew.closingFinishAt = closingFinishAtFor(r, brew.closingComment);
     const soundAt = closingSoundAt(r,
       effectiveSpeechRate(settings.rate, settings.voiceStyle), brew.closingComment);
-    if (settings.closingSound !== "none" && !brew.closingSoundPlayed && now >= soundAt) {
+    if (closingVariantOf(brew) !== "none" && !brew.closingSoundPlayed && now >= soundAt) {
       if (brew.scheduledClosing) {
         // The pre-scheduled tone is sounding now.
         brew.closingSoundPlayed = true;
@@ -14117,7 +14296,7 @@ function tick() {
         // Paused / left during the closing comment and resumed
         // after the sound's moment: play it now, then finish.
         brew.closingSoundPlayed = true;
-        playClosingSound(settings.closingSound);
+        playClosingSound(closingVariantOf(brew));
         changed = true;
       } else {
         brew.closingSoundPlayed = true;
@@ -15173,6 +15352,21 @@ if (view.kind !== "brew") {
 try {
   if (navigator.storage && navigator.storage.persist && !/Firefox\//.test(navigator.userAgent)) {
     navigator.storage.persisted().then((done) => done || navigator.storage.persist()).catch(() => {});
+  }
+} catch (e) {}
+// One time (1.4.15): someone who has just reached a title whose
+// congratulation was never said (before 1.4.15 only some titles got
+// one) hears it now, once. Only the waiting line is set; the count and
+// days are not touched.
+try {
+  if (!localStorage.getItem("coffee-recipe-timer-title-cheer-v1")) {
+    localStorage.setItem("coffee-recipe-timer-title-cheer-v1", "1");
+    const s = loadBrewStats();
+    const cur = titleFor(s.count);
+    if (cur && cur.at === s.count && !s.pendingTitle && !CELEBRATE_CUPS.has(cur.at) && !LUCKY_CUPS[cur.at]) {
+      s.pendingTitle = cur.name;
+      saveBrewStats(s);
+    }
   }
 } catch (e) {}
 applyDisplaySettings();
