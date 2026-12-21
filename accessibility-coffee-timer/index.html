@@ -641,13 +641,14 @@ function preAnnounceSpeech(step, seconds = 5, style = "detailed") {
     // Kept short enough to end well before the pour: with the total
     // as well it ran 4.6-5.7 seconds at the default speed and pushed
     // the pour instruction late. The total is said at the pour itself.
-    // 「5秒、40グラム注いで。」: the countdown and what to do, in one
-    // short recorded line (2026-12-21, kaito's wording).
+    // 「次、40グラム。」 after the short warning chime 「ピロン」. A
+    // number of seconds was dropped: 「5秒」 read like "pour for five
+    // seconds" to a beginner (2026-12-21, kaito).
     if (step.pourGrams != null)
-        return `${seconds}秒、${fmtNum(step.pourGrams)}グラム注いで。`;
+        return `次、${fmtNum(step.pourGrams)}グラム。`;
     if (step.instruction.trim())
-        return `${seconds}秒、${step.instruction.trim()}。`;
-    return `あと${seconds}秒。`;
+        return `次、${step.instruction.trim()}。`;
+    return "次。";
 }
 // "次は90に180まで" — the simple way to name a future step, used by the
 // elapsed-time check, resume, and return-from-background reports.
@@ -2751,6 +2752,17 @@ if ("speechSynthesis" in window &&
 // VoiceOver overlaps. Returns how long to wait before speaking; 0 when
 // audio is not actually running (background restrictions), so speech is
 // never delayed for a cue nobody heard.
+// The 5-second warning chime 「ピロン」: two short rising notes, said
+// just before 「次、40グラム。」. Short and light, unlike the start note
+// 「ピロリーン」 and the 10-second ticks.
+const WARNING_CHIME = [[1175, 0, 0.1, 0.17, "sine"], [1760, 0.1, 0.22, 0.17, "sine"]];
+const WARNING_CHIME_SEC = 0.36;
+function warningChimeOn() { return signalUsesSound(); }
+function isWarningSpeech(text) { return /^次[、。]/.test(text || ""); }
+function scheduleWarningChime(ctx, at, registry) {
+    for (const [freq, offsetSec, durSec, volume, type] of WARNING_CHIME)
+        scheduleTone(ctx, freq, at + offsetSec, durSec, volume, registry, type);
+}
 function playVoiceCue(def) {
     const ctx = ensureAudio();
     if (!ctx || ctx.state !== "running")
@@ -8233,7 +8245,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.11";
+const APP_VERSION = "1.4.12";
 const APP_VERSION_DATE = "2026年12月21日";
 function renderHowto() {
   app.innerHTML = `
@@ -8261,7 +8273,7 @@ function renderHowto() {
       <li>「最初の指示は35まで。」（説明が詳しくのときは「最初の指示は35グラム。」）: 最初に注ぐ量を先に伝えます。ケトルを構えて待ちます。</li>
       <li>開始の合図（ピロリーン）: 声のすぐあとに鳴ります。ここがタイマーの0秒です。注ぎ始めます。合図と同時に「35まで。」（説明が詳しくのときは「35グラム注いで。」）ともう一度言います。レシピに注ぎ方のメモがあれば、そのあとに続けて読みます。</li>
       <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、いつもの高さの長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図と声」も選べます。</li>
-      <li>予告「次、75まで。」（説明が詳しくのときは「5秒、40グラム注いで。」）: 次の指示の5秒前です。ケトルを構えます。</li>
+      <li>予告: 次の指示の5秒前に、短い合図の音「ピロン」のあとで、次の指示を言葉で言います。「次、75まで。」（説明が詳しくのときは「次、40グラム。」）。まだ注ぎません。ケトルを構えて待ちます。</li>
       <li>指示「75まで。」: スケールの表示が75になるまで注ぎます。数字は、それまでに注いだ合計です。</li>
       <li>落ち切りの音（ぴろぴろりーん）と「落ち切りです。」: お湯が落ち切る時刻です。ドリッパーを外す目安にしてください。</li>
       <li>締めのひと言と締めの音: 全部終わった合図です。</li>
@@ -8385,6 +8397,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.12: 5秒前の予告を、短い合図の音「ピロン」のあとに「次、40グラム。」と言う形にしました。</li>
       <li>1.4.11: 説明が詳しくのときの5秒前の予告を「5秒、40グラム注いで。」にしました。</li>
       <li>1.4.10: 注ぎ始めの合図と同時に、どのレシピでも「35グラム注いで。」のように注ぐ量を言うようにしました。レシピのメモはそのあとに読みます。左上にホームへ戻る、その横に画面の名前を並べました。</li>
       <li>1.4.9: 戻るボタンを、画面のいちばん上の1か所だけにしました。</li>
@@ -13113,9 +13126,11 @@ async function scheduleVoicePlan() {
     if (!segments.some((g) => g.type === "clips") || segments.some((g) => g.type === "synth")) continue;
     const nodes = [];
     try {
-      if (cueOn) for (const [freq, offsetSec, durSec, volume, type] of def.cue)
+      const chime = ev.pre && warningChimeOn();
+      if (chime) scheduleWarningChime(ctx, delay, nodes);
+      else if (cueOn) for (const [freq, offsetSec, durSec, volume, type] of def.cue)
         scheduleTone(ctx, freq, delay + offsetSec, durSec, volume, nodes, type);
-      let t = delay + cueOffset;
+      let t = delay + (chime ? WARNING_CHIME_SEC : cueOffset);
       const startAt = audioNow + t;
       for (const segment of segments) {
         if (segment.type === "pause") { t += segment.sec / Math.sqrt(rate); continue; }
@@ -13262,9 +13277,11 @@ async function startSoundPreview() {
         if (sp.cancelled) return;
         const { segments } = tokenizeSpeech(ev.text);
         if (!segments.some((g) => g.type === "clips") || segments.some((g) => g.type === "synth")) continue;
-        if (cueOn) for (const [freq, offsetSec, durSec, volume, type] of def.cue)
+        const chime = ev.kind === "pre" && warningChimeOn();
+        if (chime) scheduleWarningChime(off, ev.start, reg);
+        else if (cueOn) for (const [freq, offsetSec, durSec, volume, type] of def.cue)
           scheduleTone(off, freq, ev.start + offsetSec, durSec, volume, reg, type);
-        let t = ev.start + cueOffset;
+        let t = ev.start + (chime ? WARNING_CHIME_SEC : cueOffset);
         for (const segment of segments) {
           if (segment.type === "pause") { t += segment.sec / Math.sqrt(rate); continue; }
           const runBuffer = stretchedRunBuffer(live, buffer, def, segment.ids, rate);
@@ -13418,9 +13435,11 @@ async function buildBrewTrack(thisBrew) {
         const { segments } = tokenizeSpeech(ev.text);
         if (!segments.some((g) => g.type === "clips") || segments.some((g) => g.type === "synth")) continue;
         const start = voiceStartFor(r, ev.at, ev.text);
-        if (cueOn) for (const [freq, offsetSec, durSec, volume, type] of def.cue)
+        const chime = ev.key.startsWith("pre:") && warningChimeOn();
+        if (chime) scheduleWarningChime(off, start, reg);
+        else if (cueOn) for (const [freq, offsetSec, durSec, volume, type] of def.cue)
           scheduleTone(off, freq, start + offsetSec, durSec, volume, reg, type);
-        let t = start + cueOffset;
+        let t = start + (chime ? WARNING_CHIME_SEC : cueOffset);
         for (const segment of segments) {
           if (segment.type === "pause") { t += segment.sec / Math.sqrt(rate); continue; }
           const runBuffer = stretchedRunBuffer(live, buffer, def, segment.ids, rate);
@@ -13566,6 +13585,23 @@ function speakEvent(key, text, at) {
     stopSpeech();
     return;
   }
+  // A warning said live gets its chime first, then the words.
+  if (key.startsWith("pre:") && warningChimeOn() && autoSpeechOn()) {
+    const wait = Math.max(0, at != null ? voiceStartFor(brew.recipe, at, text) - elapsedNow() : 0);
+    brew.lastSpeech = text;
+    const thisBrew = brew;
+    if (brew.eventSpeechTimer) clearTimeout(brew.eventSpeechTimer);
+    brew.eventSpeechTimer = setTimeout(() => {
+      if (brew !== thisBrew || brew.status !== "running") return;
+      const ctx = ensureAudio();
+      if (ctx) scheduleWarningChime(ctx, 0, immediateTones);
+      thisBrew.eventSpeechTimer = setTimeout(() => {
+        thisBrew.eventSpeechTimer = null;
+        if (brew === thisBrew && brew.status === "running") speakAuto(text);
+      }, WARNING_CHIME_SEC * 1000);
+    }, wait * 1000);
+    return;
+  }
   const delay = at != null ? voiceStartFor(brew.recipe, at, text) - elapsedNow() : 0;
   if (delay > 0.05) {
     brew.lastSpeech = text;
@@ -13655,7 +13691,9 @@ function measuredVoiceSecondsFor(text) {
 }
 function voiceSecondsFor(text) {
   const rate = effectiveSpeechRate(settings.rate, settings.voiceStyle);
-  return (settings.voiceCueOn === true ? 0.45 : 0) + estimateSpeechSeconds(text, rate);
+  const lead = isWarningSpeech(text) && warningChimeOn() ? WARNING_CHIME_SEC
+    : settings.voiceCueOn === true ? 0.45 : 0;
+  return lead + estimateSpeechSeconds(text, rate);
 }
 // When the voice for an event at `at` may start: at once, or just
 // after a 10-second tick that would sound under it.
