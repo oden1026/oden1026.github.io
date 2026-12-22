@@ -8321,8 +8321,8 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.15";
-const APP_VERSION_DATE = "2026年12月21日";
+const APP_VERSION = "1.4.16";
+const APP_VERSION_DATE = "2026年12月23日";
 function renderHowto() {
   app.innerHTML = `
     <h1 tabindex="-1">このアプリの使い方</h1>
@@ -8347,7 +8347,7 @@ function renderHowto() {
     <ol>
       <li>始まりの音（初期値はカップの音風）: 開始を押した合図です。まだ注ぎません。</li>
       <li>「最初の指示は35まで。」（説明が詳しくのときは「最初の指示は35グラム。」）: 最初に注ぐ量を先に伝えます。ケトルを構えて待ちます。</li>
-      <li>開始の合図（ピロリーン）: 声のすぐあとに鳴ります。ここがタイマーの0秒です。注ぎ始めます。合図と同時に「35まで。」（説明が詳しくのときは「35グラム注いで。」）ともう一度言います。レシピに注ぎ方のメモがあれば、そのあとに続けて読みます。</li>
+      <li>開始の合図（ピロリーン）: 声が終わって約2.5秒後に鳴ります。その間に「準備してください。」と言うので、スケールやケトル、ドリッパーの位置を確かめます。ここがタイマーの0秒です。注ぎ始めます。合図と同時に「35まで。」（説明が詳しくのときは「35グラム注いで。」）ともう一度言います。レシピに注ぎ方のメモがあれば、そのあとに続けて読みます。</li>
       <li>10秒ごとの合図: 10秒は1回、20秒は2回と増え、50秒は5回です。30秒だけ少し低い音です。分が変わると、いつもの高さの長い音が1回鳴ります。分が進むごとに音が高く、音色も変わります。指示や5秒前の予告の声がある時刻は、初期値では合図を鳴らさず、声だけがすぐに始まります。設定の「指示の声と合図が同じ時刻のとき」で「合図と声」も選べます。</li>
       <li>予告: 次の指示の5秒前に、短い合図の音「ピロン」のあとで、次の指示を言葉で言います。「次、75まで。」（説明が詳しくのときは「次、40グラム。」）。まだ注ぎません。ケトルを構えて待ちます。</li>
       <li>指示「75まで。」: スケールの表示が75になるまで注ぎます。数字は、それまでに注いだ合計です。</li>
@@ -8473,6 +8473,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>1.4.16: 最初の指示の声が終わってから、開始の合図が鳴るまでの間を、約0.5秒から約2.5秒に延ばし、その間に「準備してください。」と言うようにしました。説明がシンプルでも詳しくでも同じです。</li>
       <li>1.4.15: 称号を手に入れたら、ホームのマスターがお祝いのひと言を言うようにしました。称号を手に入れる一杯だけ、締めの音がお祝いのファンファーレになります。</li>
       <li>1.4.14: コーヒーを淹れたあとなどに、クイズの正解の音やお祝いの音が鳴らないことがあったのを直しました。次の称号まであと1杯になったら、ホームのマスターの最初のひと言で、必ず予告するようにしました。</li>
       <li>1.4.13: 始まりの音の初期値を「カップの音風」、締めの音の初期値を「風鈴」にしました。自分で選んだ音はそのままです。</li>
@@ -14368,6 +14369,19 @@ function resetBrewState() {
   // again when this brew finishes, instead of vanishing.
   brew.recordDraft = recordDraft;
 }
+// Quiet seconds between the end of the first announcement and the start
+// note, the same in both wordings: time to find the scale, kettle and
+// dripper by hand (1.4.16, kaito's request; it was 0.5).
+const START_GAP_SEC = 2.5;
+// Said (device voice; there is no recorded clip) and shown in that gap.
+const START_READY_TEXT = "準備してください。";
+const START_READY_DELAY_SEC = 0.3;
+// At slow speech rates the gap grows so the line still fits before the note.
+function startGapSec() {
+  return autoSpeechOn()
+    ? Math.max(START_GAP_SEC, START_READY_DELAY_SEC + voiceSecondsFor(START_READY_TEXT) + 0.3)
+    : START_GAP_SEC;
+}
 function startBrew() {
   if (!brew || brew.starting || brew.status === "running" ||
       brew.status === "paused") return;
@@ -14379,7 +14393,7 @@ function startBrew() {
   renderBrewButtons();
   refreshBrewTexts();
   playStartSound(settings.startSound);
-  // About five seconds from the start sound to the first pour: the
+  // A few seconds from the start sound to the first pour: the
   // first instruction is said in between, then the start note
   // 「ピロリーン」 sounds as the timer starts, so the pour begins on it.
   const thisBrew = brew;
@@ -14393,15 +14407,28 @@ function startBrew() {
   const introText = first && first.atSeconds === 0 ? firstIntroSpeech(first, settings.instructionStyle) : "";
   const introAt = startDur + 0.4;
   const introDur = introText && autoSpeechOn() ? measuredVoiceSecondsFor(introText) : 0;
-  // The start note comes about half a second after the line ends,
+  // The start note comes startGapSec() after the line ends,
   // and never sooner than 3 seconds after 開始.
-  const waitMs = Math.max(3, introAt + introDur + 0.5) * 1000;
+  const waitMs = Math.max(3, introAt + introDur + startGapSec()) * 1000;
   const startedAt = Date.now();
   // Decode the recorded voice now (it is usually ready long before the
   // line is said), so the start note can follow the line's measured
   // length rather than a cautious guess.
   try { void loadRecordedBuffer(voiceStyleDef(settings.voiceStyle).recorded).catch(() => {}); } catch (e) {}
   brew.firstAnnounced = false;
+  // 「準備してください。」 in the gap. It reuses introTimeout, so leaving or
+  // restarting cancels it. lastSpeech keeps the pour line for 聞き直す.
+  const scheduleReady = (delaySec) => {
+    brew.introTimeout = setTimeout(() => {
+      if (brew !== thisBrew || !brew.starting) return;
+      brew.eventMessage = START_READY_TEXT;
+      refreshBrewTexts();
+      // A long custom first line may still be talking: never cut it off.
+      const busy = "speechSynthesis" in window && window.speechSynthesis.speaking;
+      if (autoSpeechOn() && !busy) speak(START_READY_TEXT, settings.rate);
+    }, delaySec * 1000);
+  };
+  if (!introText) scheduleReady(introAt + START_READY_DELAY_SEC);
   if (introText) {
     brew.introTimeout = setTimeout(() => {
       if (brew !== thisBrew || !brew.starting) return;
@@ -14410,10 +14437,11 @@ function startBrew() {
       // always marked by the voice as well as the note.
       brew.firstAnnounced = false;
       speakAuto(introText);
+      scheduleReady((autoSpeechOn() ? measuredVoiceSecondsFor(introText) : 0) + START_READY_DELAY_SEC);
       // Re-time the start note on the line's real length, now that the
       // recording has had time to load.
       if (autoSpeechOn()) {
-        const want = Math.max(3, introAt + measuredVoiceSecondsFor(introText) + 0.5) * 1000;
+        const want = Math.max(3, introAt + measuredVoiceSecondsFor(introText) + startGapSec()) * 1000;
         const left = want - (Date.now() - startedAt);
         if (Math.abs(want - waitMs) > 150 && brew.startTimeout) {
           clearTimeout(brew.startTimeout);
@@ -14428,6 +14456,7 @@ function startBrew() {
     // it must not start whatever brew replaced it.
     if (brew !== thisBrew || !brew.starting) return;
     playStartNote();
+    if (brew.eventMessage === START_READY_TEXT) brew.eventMessage = "";
     brew.starting = false;
     brew.lastTickMark = 0;
     brew.recordSaved = false;

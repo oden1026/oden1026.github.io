@@ -2,6 +2,13 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 1.4.16 (2026-12-23)
+
+- 最初の指示の声（「最初の指示は35グラム。」など）が終わってから、開始の合図（ピロリーン）が鳴るまでの間を、約0.5秒から約2.5秒に延ばしました。スケール、ケトル、ドリッパーの位置を手で確かめてから注ぎ始められます。説明がシンプルでも詳しくでも同じ長さです。
+- その間に「準備してください。」と言い、画面にも出すようにしました。録音にない言葉なので、端末の声で読みます。
+
+English: The pause between the first announcement and the start note is now about 2.5 seconds (was 0.5) in both wordings, leaving time to find the scale, kettle and dripper by hand; the app says "please get ready" (device voice) meanwhile.
+
 ## 1.4.15 (2026-12-21)
 
 - 称号を手に入れたら、次にホームを開いたときの最初のひと言で、マスターがお祝いを言うようにしました。称号ごとのセリフと、どの称号にも使うセリフを、たくさん用意しました。マスターが子猫のときは、子猫らしいセリフも出ます。
