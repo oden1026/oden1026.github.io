@@ -828,6 +828,10 @@ function draftToText(draft) {
     // 取り出す, 焼き上がり), which the importer below reads back.
     if (category !== "coffee")
         lines.push(`カテゴリ: ${RECIPE_CATEGORY_LABEL[category]}`);
+    ORIGIN_KEYS.forEach((key) => {
+        if (draft[key])
+            lines.push(`${ORIGIN_LABEL[key]}: ${draft[key]}`);
+    });
     if (draft.beanGrams != null)
         lines.push(`${amountLabel(category)}: ${fmtNum(draft.beanGrams)}グラム`);
     if (draft.waterTempC != null)
@@ -871,6 +875,9 @@ function recipeToText(recipe) {
         grindNote: recipe.grindNote,
         memo: recipe.memo,
         drainSeconds: recipe.drainSeconds,
+        bean: recipe.bean,
+        country: recipe.country,
+        shop: recipe.shop,
         steps: recipe.steps.map((step) => ({
             atSeconds: step.atSeconds,
             instruction: step.instruction,
@@ -937,6 +944,15 @@ function parseRecipeText(text) {
                 draft.category = found[0];
             else
                 errors.push(`${n}行目のカテゴリが読めませんでした: 「${v}」`);
+        },
+        豆の名前: (v) => {
+            draft.bean = v;
+        },
+        国: (v) => {
+            draft.country = v;
+        },
+        購入店: (v) => {
+            draft.shop = v;
         },
         豆: (v, n) => {
             draft.beanGrams = parseAmount(v, n, "豆の量");
@@ -3712,6 +3728,8 @@ function loadSettings() {
                 // low-vision readers: descriptions and screen-reader tips
                 // are left out). Older settings: image-only display was the
                 // sighted setup; everything else starts as blind.
+                // How coffee recipes are listed in a folder.
+                recipeSort: parsed.recipeSort === "country" || parsed.recipeSort === "shop" ? parsed.recipeSort : "bean",
                 audience: parsed.audience === "sighted" || parsed.audience === "blind"
                     ? parsed.audience
                     : displayMode === "image" ? "sighted" : "blind",
@@ -3750,6 +3768,7 @@ function loadSettings() {
         characterNames: cleanCharacterNames(null),
         showCharacterName: true,
         artStyle: "book",
+        recipeSort: "bean",
         // A first visit starts as 標準 (pictures, no
         // description text, voice and cues on). Settings saved by an
         // older version without this field keep the rule above.
@@ -3954,7 +3973,33 @@ const DRIPBAG_MEMO_V13_KEY = "coffee-recipe-timer-shared-dripbag-memo-v13";
 const DRIPBAG_NAMES_V15 = [["スターバックス オリガミ ハウス ブレンド","スターバックス オリガミ"],["ドトール ドリップコーヒー オリジナルブレンド","ドトール オリジナルブレンド"],["ドトール 直火焙煎ドリップ","ドトール 直火焙煎"],["UCC 職人の珈琲 ワンドリップコーヒー","UCC 職人の珈琲"],["UCC 珈琲探究 ドリップコーヒー（カップオン）","UCC 珈琲探究"],["AGF ブレンディ ドリップパック スペシャル・ブレンド","AGF ブレンディ"],["AGF ちょっと贅沢な珈琲店 ドリップパック","AGF ちょっと贅沢な珈琲店"],["小川珈琲 ドリップコーヒー","小川珈琲"],["猿田彦珈琲 ドリップバッグ","猿田彦珈琲"],["キーコーヒー ドリップ オン","キーコーヒー ドリップオン"],["カルディ マイルドカルディ ドリップ","カルディ マイルドカルディ"],["タリーズ ジップス シングルサーブ ハウスブレンド","タリーズ ハウスブレンド"]];
 const DRIPBAG_NAMES_V15_KEY = "coffee-recipe-timer-shared-dripbag-names-v15";
 const DRIPBAG_MORE_V16_KEY = "coffee-recipe-timer-shared-dripbag-more-v16";
-const RECIPE_CATEGORY_LABEL = {
+// v17 (2.0): folders can sit inside folders (parentId; null = top level),
+// and a coffee recipe can carry its bean, country and shop, so a list can
+// be sorted three ways without moving anything (see recipeSort). variant
+// is what tells apart the recipes of one bean (「挽き目31番」). The owner's
+// recorded recipes get theirs here, from Notion (2026-12-23); "" = not
+// recorded. Keyed by ownerKey; add new synced recipes here too.
+const OWNER_BEANS_V17_KEY = "coffee-recipe-timer-shared-owner-beans-v17";
+const BLEND_COUNTRY = "ブレンド";
+const OWNER_BEANS = (() => {
+  const bean = (name, country, shop) => (variant) => ({ bean: name, country, shop, variant });
+  const takele = bean("イルガチェフェ タケレマモ農園 ナチュラル", "エチオピア", "常盤珈琲焙煎所");
+  const geisha = bean("ゲイシャブレンド2026", BLEND_COUNTRY, "ドトール");
+  const kenya = bean("スターバックス ケニア", "ケニア", "スターバックス");
+  const kaldi = bean("カルディ イルガチェフェ", "エチオピア", "カルディ");
+  return {
+    1: geisha("湯温92度、お湯466グラム"), 15: geisha("湯温90度、お湯510グラム"),
+    2: takele("挽き目ミル9番、豆30グラム"), 12: takele("挽き目26番、カリタウェーブ"),
+    13: takele("4:6メソッド、挽き目31番"), 14: takele("4:6メソッド、挽き目25番"),
+    3: bean("ブルーミングローズ", "ルワンダ", "やなか珈琲")("元のレシピ"),
+    4: bean("キンボ 100%アラビカ", BLEND_COUNTRY, "デロンギ 表参道")("元のレシピ"),
+    5: kenya("豆18グラム"), 6: kenya("豆16グラム"), 10: kenya("豆27グラム"),
+    7: bean("フルーティアセロース", "コスタリカ", "やなか珈琲")("元のレシピ"),
+    8: kaldi("豆30グラム、湯温85度"), 9: kaldi("豆26グラム、湯温88度"),
+    11: bean("カフェフルッタ", "", "カルディ")("元のレシピ"),
+    16: bean("コラヘ農園 ゲイシャ ナチュラル", "メキシコ", "常盤珈琲焙煎所")("4:6メソッド、挽き目30番"),
+  };
+})();const RECIPE_CATEGORY_LABEL = {
   coffee: "コーヒー",
   tea: "ティー",
   latte: "ラテ",
@@ -5041,7 +5086,7 @@ let brew = null;
 function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
-// Folders are stored as [{id, name}] in creation order. Only a browser
+// Folders are stored as [{id, name, parentId}] in creation order. Only a browser
 // that has never stored folders gets the KT coffee folder seeded; once
 // stored (even as an empty list after deletion), the stored list wins.
 function loadFolders() {
@@ -5050,13 +5095,13 @@ function loadFolders() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed
+        return cleanFolderParents(parsed
           .filter((f) => f && typeof f.id === "number" && typeof f.name === "string" && f.name.trim())
-          .map((f) => ({ id: f.id, name: f.name }));
+          .map((f) => ({ id: f.id, name: f.name, parentId: typeof f.parentId === "number" ? f.parentId : null })));
       }
     }
   } catch (e) {}
-  const seeded = [{ id: 1, name: KT_FOLDER_NAME }];
+  const seeded = [{ id: 1, name: KT_FOLDER_NAME, parentId: null }];
   try { localStorage.setItem(FOLDERS_KEY, JSON.stringify(seeded)); } catch (e) {}
   return seeded;
 }
@@ -5066,23 +5111,408 @@ function saveFolders() {
 function folderById(id) {
   return folders.find((f) => f.id === id) || null;
 }
-function ensureFolder(name) {
-  let folder = folders.find((f) => f.name === name);
+// The folder with this name in this place (top level unless a parent is
+// given), made if it is not there yet.
+function ensureFolder(name, parentId = null) {
+  let folder = folders.find((f) => f.name === name && f.parentId === parentId);
   if (!folder) {
-    folder = { id: nextId(folders), name };
+    folder = { id: nextId(folders), name, parentId };
     folders = [...folders, folder];
     saveFolders();
   }
   return folder;
 }
-// The folder a recipe actually belongs to. Samples never belong to a
+// A parent that does not exist, or a loop, would hide a folder for good:
+// such a folder goes back to the top level.
+function cleanFolderParents(list) {
+  const byId = new Map(list.map((f) => [f.id, f]));
+  list.forEach((f) => {
+    const seen = new Set([f.id]);
+    let p = f;
+    while (p.parentId != null) {
+      const up = byId.get(p.parentId);
+      if (!up || seen.has(up.id)) { f.parentId = null; break; }
+      seen.add(up.id);
+      p = up;
+    }
+  });
+  return list;
+}
+function childFolders(parentId) {
+  return folders.filter((f) => f.parentId === parentId);
+}
+// From the top-level folder down to this one.
+function folderChain(folder) {
+  const chain = [];
+  for (let f = folder; f; f = f.parentId == null ? null : folderById(f.parentId)) chain.unshift(f);
+  return chain;
+}
+function folderPathText(folder) {
+  return folderChain(folder).map((f) => f.name).join("の中の、");
+}
+// Public recipes are filed under a person's name, so a recipe in
+// 「KT coffee」 → 「エチオピア」 is published as KT coffee.
+function publicFolderNameOf(r) {
+  const folder = folderById(recipeFolderId(r));
+  return folder ? folderChain(folder)[0].name : PICKER_EVERYONE_FOLDER;
+}
+// Gives the owner's recorded recipes their bean, country and shop. The
+// visitor's own copies made with 複製する (「<name>のコピー」) belong to the
+// same bean, so they get them too; nothing else about them changes.
+function addOwnerBeans(list) {
+  const byName = new Map(list.filter((r) => r && OWNER_BEANS[r.ownerKey]).map((r) => [r.name, OWNER_BEANS[r.ownerKey]]));
+  return list.map((r) => {
+    if (!r || r.bean) return r;
+    if (OWNER_BEANS[r.ownerKey]) {
+      return Object.assign({}, r, OWNER_BEANS[r.ownerKey],
+        // The owner corrected this score in Notion on 2026-12-20.
+        r.ownerKey === 1 && typeof r.memo === "string" ? { memo: r.memo.replace("評価9.3点", "評価8.7点") } : null);
+    }
+    if (isBuiltInRecipe(r) || typeof r.name !== "string") return r;
+    const from = [...byName.keys()].find((name) => r.name.startsWith(`${name}のコピー`));
+    return from ? Object.assign({}, r, byName.get(from), { variant: "" }) : r;
+  });
+}
+
+/* ---------- 豆ごとにまとめる (bean, country, shop) ---------- */
+const ORIGIN_KEYS = ["bean", "country", "shop"];
+const ORIGIN_LABEL = { bean: "豆の名前", country: "国", shop: "購入店" };
+const RECIPE_SORT_LABEL = { bean: "豆ごと", country: "国ごと", shop: "購入店ごと" };
+function cleanLabel(v, max) {
+  return typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+function originOf(x) {
+  return { bean: cleanLabel(x && x.bean, 50), country: cleanLabel(x && x.country, 50), shop: cleanLabel(x && x.shop, 50) };
+}
+function sameLabelKey(v) {
+  return String(v || "").normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+}
+// Only coffee is sorted by bean; samples, drip bags and the other
+// catalog recipes, tea and food stay one button each.
+function isBeanSorted(r) {
+  return !!r && categoryOf(r) === "coffee" && !r.sampleKey && !r.catalogKey;
+}
+function beanKeyOf(r) {
+  return sameLabelKey(r.bean) + "|" + sameLabelKey(r.shop);
+}
+// The way of sorting in use in one folder. Where no recipe has a country
+// (or shop) at all, sorting by it would only add a step: beans instead.
+function sortIn(folderId) {
+  const mode = RECIPE_SORT_LABEL[settings.recipeSort] ? settings.recipeSort : "bean";
+  if (mode === "bean") return mode;
+  return recipes.some((r) => isBeanSorted(r) && recipeFolderId(r) === folderId && r[mode]) ? mode : "bean";
+}
+function groupLabelOf(r, mode) {
+  return r[mode] || `${ORIGIN_LABEL[mode]}が未記入`;
+}
+// The recipes of the same bean in the same folder, best score first.
+function variantsOf(r) {
+  if (!isBeanSorted(r) || !r.bean) return [];
+  const list = orderedRecipes(recipes.filter((x) => isBeanSorted(x) && x.bean &&
+    recipeFolderId(x) === recipeFolderId(r) && beanKeyOf(x) === beanKeyOf(r)));
+  const score = new Map(list.map((x) => [x.id, variantScore(x)]));
+  return list.sort((a, b) => (score.get(b.id) ?? -1) - (score.get(a.id) ?? -1));
+}
+// The reader's own latest score; for the owner's recipes, else the one
+// in the memo.
+function variantScore(r) {
+  const rec = recordFor(r.id);
+  if (rec && rec.total != null) return rec.total;
+  const m = r.ownerKey && String(r.memo || "").match(/評価(\d+(?:\.\d+)?)点/);
+  return m ? Number(m[1]) : null;
+}
+function variantText(r) {
+  const score = variantScore(r);
+  return (r.variant || recipeDisplayName(r)) + (score != null ? `、${fmtNum(score)}点` : "");
+}
+// Which recipe of a bean opens first: the one started last, else the one
+// recorded last, else the best score.
+const LAST_BREWED_KEY = "coffee-recipe-timer-last-brewed-v1";
+function loadLastBrewed() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LAST_BREWED_KEY) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) { return {}; }
+}
+function markBrewed(recipeId, at) {
+  const all = loadLastBrewed();
+  if (at == null) delete all[String(recipeId)]; else all[String(recipeId)] = at;
+  try { localStorage.setItem(LAST_BREWED_KEY, JSON.stringify(all)); } catch (e) {}
+}
+function firstVariant(list) {
+  const last = loadLastBrewed();
+  const when = (r) => Number(last[String(r.id)]) || Date.parse((recordFor(r.id) || {}).at) || 0;
+  return list.reduce((best, r) => (when(r) > when(best) ? r : best), list[0]);
+}
+// The list a recipe is found in: its folder, and with 国ごと or 購入店ごと
+// the country or shop inside it.
+function placeViewOf(r) {
+  const folderId = recipeFolderId(r);
+  const mode = sortIn(folderId);
+  const group = mode !== "bean" && isBeanSorted(r) ? groupLabelOf(r, mode) : null;
+  return folderId == null ? { kind: "unfiled", group } : { kind: "folder", folderId, group };
+}
+function listPlaceName(place) {
+  if (place.group) return place.group;
+  const f = place.kind === "folder" ? folderById(place.folderId) : null;
+  return f ? f.name : "フォルダなし";
+}
+// The group a list screen is showing, or null when it is showing all (or
+// the group is gone: last recipe deleted, or another way of sorting).
+function shownGroup(items, folderId) {
+  const mode = sortIn(folderId);
+  if (!view.group || mode === "bean") return null;
+  return items.some((r) => isBeanSorted(r) && groupLabelOf(r, mode) === view.group) ? view.group : null;
+}
+function choiceButtonHtml(act, attrs, text) {
+  return `
+    <p class="recipe-heading"><button type="button" class="recipe-choice folder-choice" data-act="${act}" ${attrs}><span class="recipe-name">${esc(text)}</span></button></p>`;
+}
+// The recipes of a folder (or of one country / shop in it): countries or
+// shops first if sorted so, else one button per bean, then the recipes
+// that have no bean name, then the ones never sorted.
+function sortedListHtml(items, folderId, group) {
+  const mode = sortIn(folderId);
+  const rest = group ? [] : items.filter((r) => !isBeanSorted(r));
+  let sorted = items.filter(isBeanSorted);
+  if (mode !== "bean" && !group) {
+    const counts = new Map();
+    sorted.forEach((r) => counts.set(groupLabelOf(r, mode), (counts.get(groupLabelOf(r, mode)) || 0) + 1));
+    const late = (name) => (name === BLEND_COUNTRY ? 1 : name === `${ORIGIN_LABEL[mode]}が未記入` ? 2 : 0);
+    return [...counts.keys()].sort((a, b) => late(a) - late(b))
+      .map((name) => choiceButtonHtml("openGroup", `data-group="${esc(name)}"`, `${name}（${counts.get(name)}件）`)).join("") +
+      rest.map((r) => recipeItemHtml(r)).join("");
+  }
+  if (group) sorted = sorted.filter((r) => groupLabelOf(r, mode) === group);
+  const beans = new Map();
+  sorted.filter((r) => r.bean).forEach((r) => {
+    if (!beans.has(beanKeyOf(r))) beans.set(beanKeyOf(r), []);
+    beans.get(beanKeyOf(r)).push(r);
+  });
+  const names = [...beans.values()].map((l) => sameLabelKey(l[0].bean));
+  return [...beans.values()].map((l) => {
+    const twice = names.filter((n) => n === sameLabelKey(l[0].bean)).length > 1;
+    return choiceButtonHtml("openBean", `data-id="${l[0].id}"`,
+      `${l[0].bean}${twice ? `、${l[0].shop || "購入店が未記入"}` : ""}${l.length > 1 ? `（${l.length}通り）` : ""}`);
+  }).join("") + sorted.filter((r) => !r.bean).map((r) => recipeItemHtml(r)).join("") + rest.map((r) => recipeItemHtml(r)).join("");
+}
+function hasOrigins(items) {
+  return items.some((r) => isBeanSorted(r) && (r.bean || r.country || r.shop));
+}
+function sortPickerHtml() {
+  return `<p class="filter-picker"><label for="recipeSortSelect">コーヒーの並べ方</label>
+    <select id="recipeSortSelect">${optionsHtml(Object.entries(RECIPE_SORT_LABEL), settings.recipeSort)}</select></p>`;
+}
+function sortNoteText(items, folderId, group) {
+  if (!hasOrigins(items)) return "レシピ名を押すとタイマー画面へ進みます。";
+  const mode = sortIn(folderId);
+  if (mode !== "bean" && !group)
+    return `${ORIGIN_LABEL[mode]}を押すと、豆が並びます。書かれていないレシピは「${ORIGIN_LABEL[mode]}が未記入」に入ります。${mode === "country" ? "いくつかの国の豆を混ぜたものは「ブレンド」です。" : ""}`;
+  return "豆の名前を押すと、前回使った淹れ方でタイマー画面が開きます。ほかの淹れ方は、その画面の「淹れ方を選ぶ」で選べます。";
+}
+// On the timer screen, before the start only: the other recipes of this
+// bean, and trying it with one thing changed.
+function variantAreaHtml() {
+  if (!brew || brew.starting || brew.status !== "idle") return "";
+  const r = brew.baseRecipe || brew.recipe;
+  if (categoryOf(r) !== "coffee") return "";
+  const list = variantsOf(r);
+  return `${list.length > 1 ? `<p class="filter-picker"><label for="variantSelect">淹れ方を選ぶ（${list.length}通り）</label>
+      <select id="variantSelect">${optionsHtml(list.map((x) => [x.id, variantText(x)]), r.id)}</select></p>` : ""}
+    <p><button type="button" data-act="tweak" data-id="${r.id}">1つだけ変えて試す</button></p>`;
+}
+
+/* ---------- 豆・国・購入店の入力 ---------- */
+const ORIGIN_NEW = "__new";
+function knownOrigins(key) {
+  const seen = new Map();
+  orderedRecipes(recipes.filter((r) => isBeanSorted(r) && r[key])).forEach((r) => {
+    if (!seen.has(sameLabelKey(r[key]))) seen.set(sameLabelKey(r[key]), r[key]);
+  });
+  return [...seen.values()];
+}
+// Each one: pick a name used before, or type a new one. Picking keeps the
+// spelling the same, so one shop does not end up in two places.
+function originFieldsHtml(prefix, r, hidden) {
+  const now = originOf(r);
+  return `<fieldset id="${prefix}Origin" ${hidden ? "hidden" : ""}>
+      <legend>豆の情報（任意）</legend>
+      <p>同じ豆の名前にしたレシピは、一覧で1つのボタンにまとまります。空欄でも保存できます。</p>
+      ${ORIGIN_KEYS.map((key) => {
+        const known = knownOrigins(key);
+        if (now[key] && !known.some((v) => sameLabelKey(v) === sameLabelKey(now[key]))) known.push(now[key]);
+        const current = known.find((v) => sameLabelKey(v) === sameLabelKey(now[key])) || "";
+        return `<p><label for="${prefix}-${key}">${ORIGIN_LABEL[key]}</label>
+      <select id="${prefix}-${key}" data-origin="${key}" data-prefix="${prefix}">
+        ${optionsHtml([["", "未記入"], ...known.map((v) => [v, v]), [ORIGIN_NEW, "新しく入力する"]], current)}
+      </select></p>
+      <p id="${prefix}-${key}-row" hidden><label for="${prefix}-${key}-new">新しい${ORIGIN_LABEL[key]}</label>
+      <input id="${prefix}-${key}-new" type="text" maxlength="50"></p>`;
+      }).join("")}
+      <p id="${prefix}-status" role="status"></p>
+    </fieldset>`;
+}
+function readOriginFields(prefix, fill) {
+  const out = {};
+  ORIGIN_KEYS.forEach((key) => {
+    const select = document.getElementById(`${prefix}-${key}`);
+    const typed = document.getElementById(`${prefix}-${key}-new`);
+    out[key] = !select ? "" : select.value === ORIGIN_NEW ? (typed ? typed.value : "") : select.value;
+  });
+  const now = originOf(out);
+  // A new recipe of a bean used before gets its country and shop if they
+  // were left empty.
+  const same = fill && now.bean ? recipes.find((r) => isBeanSorted(r) && sameLabelKey(r.bean) === sameLabelKey(now.bean) &&
+    (!now.shop || !r.shop || sameLabelKey(now.shop) === sameLabelKey(r.shop))) : null;
+  if (same) ["country", "shop"].forEach((key) => { if (!now[key]) now[key] = same[key] || ""; });
+  return now;
+}
+function originPickerChanged(select) {
+  const { origin, prefix } = select.dataset;
+  const row = document.getElementById(`${prefix}-${origin}-row`);
+  if (row) row.hidden = select.value !== ORIGIN_NEW;
+  if (origin !== "bean" || !select.value || select.value === ORIGIN_NEW) return;
+  const same = recipes.find((r) => isBeanSorted(r) && sameLabelKey(r.bean) === sameLabelKey(select.value) && (r.country || r.shop));
+  if (!same) return;
+  const filled = ["country", "shop"].filter((key) => {
+    const el = document.getElementById(`${prefix}-${key}`);
+    if (!el || el.value !== "" || !same[key]) return false;
+    const option = [...el.options].find((o) => sameLabelKey(o.value) === sameLabelKey(same[key]));
+    if (option) el.value = option.value;
+    return !!option;
+  });
+  const status = document.getElementById(`${prefix}-status`);
+  if (status && filled.length) status.textContent = `${filled.map((key) => ORIGIN_LABEL[key]).join("と")}も、前と同じものを選びました。`;
+}
+
+/* ---------- 1つだけ変えて試す ---------- */
+// One thing changed, everything else the same, saved as another recipe of
+// the same bean: the list keeps one button, and the original stays.
+function tweakFields(r) {
+  const second = r.steps[1];
+  const has = (v) => v != null;
+  return [
+    { key: "grind", label: "挽き目", now: r.grindNote || "未記入", hint: "例は「28番」や「中挽き」です。" },
+    { key: "temp", label: "湯温", now: has(r.waterTempC) ? `${fmtNum(r.waterTempC)}度` : "未記入", hint: "度の数字だけを入れます。" },
+    { key: "bean", label: "豆の量", now: has(r.beanGrams) ? `${fmtNum(r.beanGrams)}グラム` : "未記入", hint: "グラムの数字だけを入れます。お湯の量は変わりません。" },
+    has(r.totalWaterGrams) && r.steps.some((s) => has(s.pourGrams))
+      ? { key: "water", label: "お湯の量", now: `${fmtNum(r.totalWaterGrams)}グラム`, hint: "合計のグラムの数字だけを入れます。1回ごとの注ぐ量は、同じ割合で変わります。" } : null,
+    second && r.steps[0].atSeconds === 0
+      ? { key: "bloom", label: "蒸らしの長さ", now: speechDuration(second.atSeconds), hint: "秒の数字か「1分10秒」の形で入れます。2回目からの時刻は、同じ秒数だけずれます。" } : null,
+    { key: "drain", label: "落ち切りの時刻", now: has(r.drainSeconds) ? speechDuration(r.drainSeconds) : "未記入", hint: "秒の数字か「2分30秒」の形で入れます。" },
+  ].filter(Boolean);
+}
+// The variant's name says what differs: a later change to the same thing
+// replaces the earlier one.
+const TWEAK_PREFIX = { grind: "挽き目", temp: "湯温", bean: "豆", water: "お湯", bloom: "蒸らし", drain: "落ち切り" };
+function tweakedRecipe(r, key, input) {
+  const text = String(input || "").normalize("NFKC").trim();
+  if (!text) return { error: "新しい値を入れてください。" };
+  const num = /^\d+(\.\d+)?\s*(度|グラム|g|ml)?$/i.test(text) ? parseFloat(text) : NaN;
+  const change = {};
+  let shown = "";
+  if (key === "grind") {
+    // 「28」 or 「28番」 keeps the mill named in the old note.
+    const click = text.match(/^(\d+)番?$/);
+    const mill = click && String(r.grindNote || "").normalize("NFKC").match(/([^()\s、]*?)\d+番/);
+    change.grindNote = click ? `${mill ? mill[1] : ""}${click[1]}番` : text;
+    shown = click ? `${click[1]}番` : text;
+    if (change.grindNote === r.grindNote || (click && new RegExp(`(^|\\D)${click[1]}番`).test(r.grindNote || ""))) return { error: "今と同じ挽き目です。" };
+  } else if (key === "bloom" || key === "drain") {
+    const sec = parseTimeToken(text.replace(/\s/g, ""));
+    if (!sec) return { error: "時間が読めませんでした。「45」や「1分10秒」の形で入れてください。" };
+    if (key === "drain") {
+      if (sec === r.drainSeconds) return { error: "今と同じ時刻です。" };
+      change.drainSeconds = sec;
+    } else {
+      const delta = sec - r.steps[1].atSeconds;
+      if (!delta) return { error: "今と同じ長さです。" };
+      if (r.steps[0].pourEndSeconds != null && r.steps[0].pourEndSeconds >= sec)
+        return { error: "1回目を注ぎ終わる時刻より短くはできません。" };
+      change.steps = r.steps.map((s, i) => (i === 0 ? s : Object.assign({}, s, {
+        atSeconds: s.atSeconds + delta, pourEndSeconds: s.pourEndSeconds != null ? s.pourEndSeconds + delta : null })));
+      if (r.drainSeconds != null) change.drainSeconds = r.drainSeconds + delta;
+    }
+    shown = speechDuration(sec);
+  } else {
+    if (!isFinite(num) || num <= 0) return { error: "数字で入れてください。" };
+    const field = { temp: "waterTempC", bean: "beanGrams", water: "totalWaterGrams" }[key];
+    if (num === r[field]) return { error: "今と同じ値です。" };
+    if (key === "water") change.steps = scaledRecipe(r, num / r.totalWaterGrams).steps;
+    change[field] = num;
+    shown = `${fmtNum(num)}${key === "temp" ? "度" : "グラム"}`;
+  }
+  const label = `${TWEAK_PREFIX[key]}${shown}`;
+  const kept = String(r.variant || "").split("、").filter((part) => part && part !== "元のレシピ" && !part.startsWith(TWEAK_PREFIX[key]));
+  const variant = cleanLabel([...kept, label].join("、"), 100);
+  const bean = r.bean || cleanLabel(r.name, 50);
+  const was = tweakFields(r).find((f) => f.key === key);
+  const recipe = Object.assign({}, r, change, {
+    sampleKey: undefined, ownerKey: undefined, teaKey: undefined, catalogKey: undefined,
+    folderId: recipeFolderId(r), bean, variant,
+    name: cleanLabel(`${bean}、${variant}`, 100),
+    // An owner memo is about that one cup (its score too): not copied.
+    memo: `「${r.variant && r.variant !== "元のレシピ" ? r.variant : r.name}」の${was.label}を、${was.now}から${shown}に変えた淹れ方です。` +
+      (r.memo && !isBuiltInRecipe(r) ? `\n${r.memo}` : ""),
+  });
+  const errors = validateRecipeDraft(recipe);
+  return errors.length ? { error: errors.join(" ") } : { recipe, label };
+}
+function renderTweak() {
+  const r = recipes.find((x) => x.id === view.recipeId);
+  if (!r) { view = { kind: "collection" }; renderCollection(); return; }
+  const fields = tweakFields(r);
+  const tip = tweakSuggestion(r, view.concern);
+  const first = (tip && fields.find((f) => f.key === tip.key)) || fields[0];
+  app.innerHTML = `
+    <h1 tabindex="-1">1つだけ変えて試す</h1>
+    ${noticeHtml()}
+    <p>元のレシピは「${esc(recipeDisplayName(r))}」です。変えたいところを1つ選び、新しい値を入れて保存します。ほかは同じままで、元のレシピも残ります。</p>
+    ${tip ? `<p>前回「${esc(concernLabel(view.concern))}」と記録しました。${esc(tip.text)}</p>` : ""}
+    <form id="tweakForm">
+      <p><label for="tweakKey">変えるところ</label>
+      <select id="tweakKey">${optionsHtml(fields.map((f) => [f.key, `${f.label}（今は${f.now}）`]), first.key)}</select></p>
+      <p><label for="tweakValue">新しい値</label><input id="tweakValue" type="text" maxlength="50" autocomplete="off" aria-describedby="tweakHint"></p>
+      <p id="tweakHint">${esc(first.hint)}</p>
+      <div class="row">
+        <button type="submit" class="primary">保存して開く</button>
+        <button type="button" data-act="back">保存せずに戻る</button>
+      </div>
+    </form>`;
+  const keyOf = () => document.getElementById("tweakKey").value;
+  document.getElementById("tweakKey").addEventListener("change", () => {
+    document.getElementById("tweakHint").textContent = fields.find((f) => f.key === keyOf()).hint;
+  });
+  document.getElementById("tweakForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const made = tweakedRecipe(r, keyOf(), document.getElementById("tweakValue").value);
+    if (made.error) { showNotice(made.error); return; }
+    if (variantsOf(r).some((x) => x.variant === made.recipe.variant)) {
+      showNotice(`「${made.recipe.variant}」の淹れ方は、もうあります。前の画面の「淹れ方を選ぶ」で選べます。`);
+      return;
+    }
+    const copy = withCumulative(Object.assign(made.recipe, { id: nextId(recipes) }));
+    // The visitor's own recipe without a bean name joins the new one.
+    if (!r.bean && isBeanSorted(r))
+      recipes = recipes.map((x) => (x.id === r.id ? Object.assign({}, x, { bean: copy.bean, variant: x.variant || "元のレシピ" }) : x));
+    recipes.push(copy);
+    saveRecipes();
+    notice = `「${copy.variant}」を保存しました。元の淹れ方は「淹れ方を選ぶ」で選べます。`;
+    if (!variantsOf(copy).some((x) => x.id === r.id)) notice = `「${copy.name}」を、自分のレシピとして保存しました。`;
+    brew = newBrew(copy);
+    view = { kind: "brew", recipeId: copy.id };
+    render(true);
+  });
+}// The folder a recipe actually belongs to. Samples never belong to a
 // folder, and a folderId pointing at a deleted folder means フォルダなし.
 function recipeFolderId(r) {
   if (!r || r.sampleKey) return null;
   return folderById(r.folderId) ? r.folderId : null;
 }
+// Recipes in this folder and in every folder inside it.
 function folderRecipeCount(folderId) {
-  return recipes.filter((r) => recipeFolderId(r) === folderId && matchesFilter(r)).length;
+  return recipes.filter((r) => recipeFolderId(r) === folderId && matchesFilter(r)).length +
+    childFolders(folderId).reduce((sum, f) => sum + folderRecipeCount(f.id), 0);
 }
 // The two built-in sample recipes. They are ordinary recipes: the user can
 // edit or delete them like any other, and once deleted they stay deleted
@@ -5232,6 +5662,19 @@ function ownerRecipesV10(startId, folderId) {
       id: j + 1, atSeconds, instruction: "", pourGrams, pourEndSeconds: null,
     })),
   }));
+}
+// Synced from Notion on 2026-12-23 (ownerKey 16): the 12-22 Mexico Geisha.
+// The score came from the owner on 12-23. The drawdown was not measured;
+// 3:30 is the 4:6 method's own guide, as the owner asked.
+function ownerRecipesV17(startId, folderId) {
+  return [{
+    id: startId, ownerKey: 16, category: "coffee", folderId: folderId == null ? null : folderId,
+    name: "2026-12-22 コラヘ農園 ゲイシャ ナチュラル 4:6メソッド（30番）",
+    beanGrams: 15, waterTempC: 90, totalWaterGrams: 225, grindNote: "コマンダンテ30番",
+    memo: "評価8.2点。メキシコ、ベラクルスの豆。常盤珈琲焙煎所赤羽店、浅煎り、焙煎日は12月17日。HARIO V60 NEO、粕谷さんの4:6メソッドの基本形（45mlを5回）。少し薄めだが、味と香りはとても良く、鼻に抜けるフルーティーさがある。ぬるくなると、甘さと奥深さを感じやすい。次はワインのような風味と重みを出したいので、挽き目を28番にする予定。湯温は95度のお湯を常温のケトルに移した見込みで、測ってはいない。落ち切りの3分30秒は4:6メソッドの目安で、測った時間ではない。",
+    drainSeconds: 210,
+    steps: [0, 45, 90, 130, 160].map((atSeconds, i) => ({ id: i + 1, atSeconds, instruction: "", pourGrams: 45, pourEndSeconds: null })),
+  }];
 }
 // The owner's three Lupicia teas from the tea recipe collection, in the
 // "KT tea" folder (tea is not coffee, so they do not go into KT coffee).
@@ -5481,6 +5924,7 @@ function withCumulative(recipe) {
   }
   if (typeof recipe.grindNote !== "string") recipe.grindNote = "";
   if (typeof recipe.memo !== "string") recipe.memo = "";
+  Object.assign(recipe, originOf(recipe), { variant: cleanLabel(recipe.variant, 100) });
   if (typeof recipe.name !== "string" || !recipe.name.trim()) recipe.name = "名前のないレシピ";
   if (!Array.isArray(recipe.steps)) recipe.steps = [];
   recipe.steps = recipe.steps
@@ -5533,6 +5977,7 @@ function loadRecipes() {
         let migratedV14 = false;
         let migratedV15 = false;
         let migratedV16 = false;
+        let migratedV17 = false;
         try {
           migratedV2 = localStorage.getItem(SAMPLES_MIGRATED_KEY) === "1";
           migratedV3 = localStorage.getItem(SAMPLES_V3_KEY) === "1";
@@ -5549,6 +5994,7 @@ function loadRecipes() {
           migratedV14 = localStorage.getItem(BARISTA_NAMES_V14_KEY) === "1";
           migratedV15 = localStorage.getItem(DRIPBAG_NAMES_V15_KEY) === "1";
           migratedV16 = localStorage.getItem(DRIPBAG_MORE_V16_KEY) === "1";
+          migratedV17 = localStorage.getItem(OWNER_BEANS_V17_KEY) === "1";
         } catch (e) {}
         if (!migratedV3) {
           // One-time correction of the built-in samples: drop the old
@@ -5867,6 +6313,19 @@ function loadRecipes() {
             localStorage.setItem(DRIPBAG_MORE_V16_KEY, "1");
           } catch (e) {}
         }
+        if (!migratedV17) {
+          // One-time (2.0): the 12-22 Mexico recipe, then bean, country
+          // and shop for the owner's recorded recipes. No recipe moves
+          // or goes away.
+          const kt = ensureFolder(KT_FOLDER_NAME);
+          const start = list.reduce((m, x) => Math.max(m, (x && x.id) || 0), 0) + 1;
+          const added = ownerRecipesV17(start, kt.id).filter((t) => !list.some((r) => r && (r.ownerKey === t.ownerKey || r.name === t.name)));
+          list = addOwnerBeans([...list, ...added]);
+          try {
+            localStorage.setItem(RECIPES_KEY, JSON.stringify(list));
+            localStorage.setItem(OWNER_BEANS_V17_KEY, "1");
+          } catch (e) {}
+        }
         // Drop anything that is not a recipe object and repair
         // duplicate/missing ids, so damaged stored data can never
         // blank the whole app.
@@ -5891,7 +6350,7 @@ function loadRecipes() {
   const foodSample = ensureFolder(FOOD_SAMPLE_FOLDER_NAME);
   const barista = ensureFolder(BARISTA_FOLDER_NAME);
   const dripFolder = ensureFolder(DRIPBAG_FOLDER_NAME);
-  const seeded = [
+  const seeded = addOwnerBeans([
     ...sampleRecipes(1),
     ...ownerRecipes(3, kt.id),
     ...teaRecipes(15, ktTea.id),
@@ -5899,7 +6358,8 @@ function loadRecipes() {
     ...baristaRecipes(23, barista.id),
     ...ownerRecipesV10(26, kt.id),
     ...dripBagRecipes(29, dripFolder.id),
-  ].map(withCumulative);
+    ...ownerRecipesV17(29 + dripBagRecipes(29, dripFolder.id).length, kt.id),
+  ]).map(withCumulative);
   try {
     localStorage.setItem(RECIPES_KEY, JSON.stringify(seeded));
     localStorage.setItem(SAMPLES_MIGRATED_KEY, "1");
@@ -5917,6 +6377,7 @@ function loadRecipes() {
     localStorage.setItem(BARISTA_NAMES_V14_KEY, "1");
     localStorage.setItem(DRIPBAG_NAMES_V15_KEY, "1");
     localStorage.setItem(DRIPBAG_MORE_V16_KEY, "1");
+    localStorage.setItem(OWNER_BEANS_V17_KEY, "1");
   } catch (e) {}
   return seeded;
 }
@@ -5972,6 +6433,8 @@ function render(focusHeading) {
   if (view.kind === "list") renderList();
   else if (view.kind === "collection") renderCollection();
   else if (view.kind === "folder") renderFolder();
+  else if (view.kind === "unfiled") renderUnfiled();
+  else if (view.kind === "tweak") renderTweak();
   else if (view.kind === "folderForm") renderFolderForm();
   else if (view.kind === "settings") renderSettings();
   else if (view.kind === "form") renderForm();
@@ -5985,6 +6448,7 @@ function render(focusHeading) {
   else if (view.kind === "guide") renderGuide();
   else if (view.kind === "charm") renderCharm();
   else if (view.kind === "zukan") renderZukan();
+  else if (view.kind === "gear") renderGear();
   else if (view.kind === "titles") renderTitles();
   else if (view.kind === "titleReset") renderTitleReset();
   else if (view.kind === "quiz") renderQuiz();
@@ -6029,7 +6493,7 @@ function render(focusHeading) {
 // screen's heading, so it is the first thing in the reading order and
 // one swipe left from the heading, however deep the screen is. It
 // stays at the top of the window while scrolling.
-const UNSAVED_FORM_KINDS = new Set(["form", "pickerForm", "folderForm", "pickerShare"]);
+const UNSAVED_FORM_KINDS = new Set(["form", "pickerForm", "folderForm", "pickerShare", "tweak"]);
 function topNavHtml() {
   if (view.kind === "list") return "";
   const buttons = [];
@@ -6038,13 +6502,24 @@ function topNavHtml() {
     buttons.push(`<button type="button" data-act="home">${active ? "タイマーをやめてホームへ戻る" : "ホームへ戻る"}</button>`);
     const folderId = recipeFolderId(brew.recipe);
     if (folderId != null || !brew.recipe.sampleKey)
-      buttons.push(`<button type="button" data-act="leaveBrew">${active ? "やめて" : ""}${folderId != null ? "フォルダへ戻る" : "みんなのレシピ集へ戻る"}</button>`);
+      buttons.push(`<button type="button" data-act="leaveBrew">${active ? "やめて" : ""}「${esc(listPlaceName(placeViewOf(brew.recipe)))}」へ戻る</button>`);
   } else {
     const unsaved = UNSAVED_FORM_KINDS.has(view.kind);
     buttons.push(`<button type="button" data-act="home">${unsaved ? "保存せずにホームへ戻る" : "ホームへ戻る"}</button>`);
     const target = view.returnTo;
-    // A folder always sits inside みんなのレシピ集.
-    if (view.kind === "folder")
+    // One step up from a folder: the folder it is in, or みんなのレシピ集.
+    // (folderUp, not openFolder: removeDuplicateNavButtons would take
+    // away the inner folders' own buttons.)
+    const parent = view.kind === "folder" && folderById(view.folderId)
+      ? folderById(folderById(view.folderId).parentId) : null;
+    // Inside one country or shop, one step up is the whole list.
+    if (view.kind === "folder" && view.group && folderById(view.folderId))
+      buttons.push(`<button type="button" data-act="folderUp" data-id="${view.folderId}">「${esc(folderById(view.folderId).name)}」へ戻る</button>`);
+    else if (view.kind === "unfiled" && view.group)
+      buttons.push(`<button type="button" data-act="openUnfiled">「フォルダなし」へ戻る</button>`);
+    else if (parent)
+      buttons.push(`<button type="button" data-act="folderUp" data-id="${parent.id}">「${esc(parent.name)}」へ戻る</button>`);
+    else if (view.kind === "folder" || view.kind === "unfiled")
       buttons.push(`<button type="button" data-act="collection">みんなのレシピ集へ戻る</button>`);
     else if (target && target.kind !== "list")
       buttons.push(`<button type="button" data-act="back">${unsaved ? "保存せずに" : ""}${backLabel()}</button>`);
@@ -6091,8 +6566,10 @@ function showNotice(message) {
     el = document.createElement("p");
     el.className = "notice";
     el.setAttribute("role", "status");
-    const h = app.querySelector("h1");
-    if (h && h.nextSibling) app.insertBefore(el, h.nextSibling);
+    // The heading sits inside the top row (1.4.10), so the notice goes
+    // after the whole row; putting it after the heading itself failed.
+    const h = app.querySelector(".topnav") || app.querySelector("h1");
+    if (h && h.parentNode === app) app.insertBefore(el, h.nextSibling);
     else app.prepend(el);
   }
   el.textContent = message;
@@ -6102,16 +6579,17 @@ function showNotice(message) {
 
 /* ---------- list & folders ---------- */
 // The list starts with sample 1 (Kawano) and sample 2 (Kasuya), outside
-// any folder. Below them is the folder list: one folder per person
-// (KT coffee holds the owner's 12 recorded recipes), each folder name a
-// heading and a button that opens that folder's recipes. Recipes in no
-// folder sit at the bottom under フォルダなし. Inside a folder, the
+// any folder. みんなのレシピ集 lists only folders (one per person), each a
+// button, never a heading; a folder opens to its inner folders, then its
+// own recipes. Recipes in no folder are behind a フォルダなし button at
+// the end. Inside a folder, the
 // owner's recipes keep their recorded order, then recipes in the order
 // they were saved.
 function orderedRecipes(list) {
   const rank = (r) => {
     if (r.sampleKey === "kawano") return 0;
     if (r.sampleKey === "kasuya") return 1;
+    if (r.ownerKey === 16) return 1.1;
     if (r.ownerKey === 13) return 1.2;
     if (r.ownerKey === 14) return 1.3;
     if (r.ownerKey === 15) return 4.5;
@@ -6158,7 +6636,7 @@ function backLabel() {
   const target = view && view.returnTo;
   const kind = target ? target.kind : "list";
   if (kind === "collection") return "みんなのレシピ集へ戻る";
-  if (kind === "folder") return "フォルダへ戻る";
+  if (kind === "folder" || kind === "unfiled") return `「${esc(listPlaceName(target))}」へ戻る`;
   if (kind === "brew") return "レシピの画面へ戻る";
   if (kind === "settings") return "設定へ戻る";
   if (kind === "titles") return "わたしの称号へ戻る";
@@ -6190,14 +6668,19 @@ function recipeOperationsHtml(r) {
         ? `<button type="button" class="danger" data-act="deleteYes" data-id="${r.id}">${activePublicPostsOf(r.id).length ? "本当に削除して、公開も取り下げる" : "本当に削除する"}</button>
            <button type="button" data-act="deleteNo">削除をやめる</button>`
         : `<button type="button" data-act="delete" data-id="${r.id}">削除</button>`)}
-    </div>`;
+    </div>
+    ${r.sampleKey ? "" : `${folderSelectHtml(recipeFolderId(r), "moveFolder", "入れるフォルダ")}
+    <p><button type="button" data-act="moveRecipe" data-id="${r.id}">選んだフォルダに移す</button></p>`}`;
 }
 // Rename / delete controls for one folder. Deleting a folder never
-// deletes its recipes: they move to フォルダなし.
+// deletes what is in it: recipes and inner folders move one step up
+// (from a top-level folder: フォルダなし and みんなのレシピ集).
 function folderActionsHtml(f) {
   if (confirmDeleteFolderId === f.id) {
+    const parent = folderById(f.parentId);
+    const inner = childFolders(f.id).length > 0;
     return `
-      <p>「${esc(f.name)}」フォルダを削除しますか。中にあるレシピは消えず、「フォルダなし」に移ります。</p>
+      <p>「${esc(f.name)}」フォルダを削除しますか。中にあるレシピは消えず、「${parent ? esc(parent.name) : "フォルダなし"}」に移ります。${inner ? `中のフォルダは「${parent ? esc(parent.name) : "みんなのレシピ集"}」に移ります。` : ""}</p>
       <div class="row recipe-actions">
         <button type="button" class="danger" data-act="deleteFolderYes" data-id="${f.id}">本当に削除する</button>
         <button type="button" data-act="deleteFolderNo">削除をやめる</button>
@@ -6209,32 +6692,35 @@ function folderActionsHtml(f) {
         <button type="button" data-act="deleteFolder" data-id="${f.id}">削除</button>
       </div>`;
 }
-// One folder in みんなのレシピ集: the folder name is a plain heading
-// (the big move), its recipes follow as buttons, and one button at
-// the end opens the folder screen (new recipe in it, rename, delete).
-function folderItemHtml(f, items) {
+// One folder in a list: a button only, never a heading. The count (its
+// inner folders included) also tells a folder from a recipe by ear.
+function folderButtonHtml(f) {
   return `
-    <h2>${esc(f.name)}</h2>
-    ${items.length ? items.map((r) => recipeItemHtml(r)).join("") : "<p>このフォルダのレシピはまだありません。</p>"}
-    <p><button type="button" data-act="openFolder" data-id="${f.id}">「${esc(f.name)}」フォルダを開く</button></p>`;
+    <p class="recipe-heading"><button type="button" class="recipe-choice folder-choice" data-act="openFolder" data-id="${f.id}"><span class="recipe-name">${esc(f.name)}（${folderRecipeCount(f.id)}件）</span></button></p>`;
+}
+// With a kind picked in 表示する種類, folders holding none of it are hidden.
+function visibleFoldersIn(parentId) {
+  return childFolders(parentId).filter((f) => recipeFilter === "all" || folderRecipeCount(f.id) > 0);
 }
 // Folder picker for the recipe form and the import screen. フォルダなし
 // is always available.
-function folderSelectHtml(selectedId, selectId) {
+function folderSelectHtml(selectedId, selectId, label = "フォルダ（人の名前など）") {
+  // Each folder is followed by the folders inside it.
+  const inOrder = (parentId) => childFolders(parentId).flatMap((f) => [f, ...inOrder(f.id)]);
   const options = [`<option value="" ${selectedId == null ? "selected" : ""}>フォルダなし</option>`]
-    .concat(folders.map((f) =>
-      `<option value="${f.id}" ${f.id === selectedId ? "selected" : ""}>${esc(f.name)}フォルダ</option>`))
+    .concat(inOrder(null).map((f) =>
+      `<option value="${f.id}" ${f.id === selectedId ? "selected" : ""}>${esc(folderPathText(f))}フォルダ</option>`))
     .join("");
-  return `<p><label for="${selectId}">フォルダ（人の名前など）</label>
+  return `<p><label for="${selectId}">${label}</label>
       <select id="${selectId}" name="folderId">${options}</select></p>`;
 }
-function folderNameError(name, excludeId) {
+function folderNameError(name, excludeId, parentId) {
   if (!name) return "フォルダ名を入れてください。";
   if (name.length > 50) return "フォルダ名が50文字を超えています。短くしてください。";
   if (name === "フォルダなし") return "「フォルダなし」という名前は使えません。別の名前にしてください。";
   const duplicate = folders.some((f) =>
-    f.id !== excludeId && f.name.trim().toLowerCase() === name.toLowerCase());
-  if (duplicate) return `「${name}」フォルダはすでにあります。別の名前にしてください。`;
+    f.id !== excludeId && f.parentId === parentId && f.name.trim().toLowerCase() === name.toLowerCase());
+  if (duplicate) return `同じ場所に「${name}」フォルダがすでにあります。別の名前にしてください。`;
   return null;
 }
 // Display filter: one picker (a select), not a row of buttons, and
@@ -6288,31 +6774,29 @@ function renderList() {
       <button type="button" data-act="guide">ドリップコーヒーについて</button>
       <button type="button" data-act="charm">コーヒーの魅力をもっと</button>
       <button type="button" data-act="zukan">身近なコーヒー図鑑</button>
+      <button type="button" data-act="gear">制作者のおすすめ器具</button>
       <button type="button" data-act="titles">わたしの称号</button>
     </div>
-    <p>レシピ名を押すとタイマー画面が開きます。編集・複製・書き出し・削除は、その画面の下の「その他の操作」にあります。</p>`;
+    <p>レシピ名を押すとタイマー画面が開きます。編集・複製・書き出し・削除は、その画面の下の「その他の操作」にあります。</p>
+    <p>「みんなのレシピ集」では、同じ豆のレシピは1つのボタンにまとまります。豆ごと、国ごと、購入店ごとの並べ方も選べます。</p>`;
 }
-// みんなのレシピ集: every person's folder in one place, with each
-// folder's recipes listed under its heading, plus the recipes in
-// no folder. Reached from the one big button on the top screen, so
-// the top stays tidy however many folders there are, and any
-// recipe here opens directly — no need to open its folder first.
+// みんなのレシピ集: only the folders, one button each, so it stays short
+// however many people and recipes there are (2.0, kaito's request; the
+// recipes used to be listed here too). Recipes in no folder are behind
+// one more button at the end.
 function renderCollection() {
-  const unfiled = orderedRecipes(recipes.filter((r) => !r.sampleKey && recipeFolderId(r) == null && matchesFilter(r)));
-  const visibleFolders = recipeFilter === "all"
-    ? folders
-    : folders.filter((f) => folderRecipeCount(f.id) > 0);
+  const unfiledCount = unfiledRecipes().length;
+  const visibleFolders = visibleFoldersIn(null);
   app.innerHTML = `
     <h1 tabindex="-1">みんなのレシピ集</h1>
     ${noticeHtml()}
     <p><button type="button" data-act="back">${backLabel()}</button></p>
     <p><button type="button" data-act="publicList">みんなが公開したレシピ</button></p>
     ${recipeFilterHtml()}
-    <p>見出しはフォルダの名前です。レシピ名を押すとタイマー画面へ進みます。${recipeFilter === "all" ? "" : `今は${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}</p>
-    ${visibleFolders.map((f) => folderItemHtml(f,
-      orderedRecipes(recipes.filter((r) => recipeFolderId(r) === f.id && matchesFilter(r))))).join("")}
-    ${unfiled.length ? `<h2>フォルダなし</h2>${unfiled.map((r) => recipeItemHtml(r)).join("")}` : ""}
-    ${!visibleFolders.length && !unfiled.length ? "<p>表示できるレシピはありません。</p>" : ""}
+    <p>フォルダを押すと、中のレシピが並びます。コーヒーは、フォルダの中で、豆ごと、国ごと、購入店ごとの並べ方を選べます。${recipeFilter === "all" ? "" : `今は${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}</p>
+    ${visibleFolders.map((f) => folderButtonHtml(f)).join("")}
+    ${unfiledCount ? `<p class="recipe-heading"><button type="button" class="recipe-choice folder-choice" data-act="openUnfiled"><span class="recipe-name">フォルダなし（${unfiledCount}件）</span></button></p>` : ""}
+    ${!visibleFolders.length && !unfiledCount ? "<p>表示できるレシピはありません。</p>" : ""}
     <h2>その他</h2>
     <div class="row">
       <button type="button" data-act="newFolder">新しいフォルダを作る</button>
@@ -6320,7 +6804,22 @@ function renderCollection() {
     </div>
     ${spotIllustrationHtml("cards", true)}`;
 }
-function dripBagIntroHtml() {
+function unfiledRecipes() {
+  return orderedRecipes(recipes.filter((r) => !r.sampleKey && recipeFolderId(r) == null && matchesFilter(r)));
+}
+function renderUnfiled() {
+  const items = unfiledRecipes();
+  const group = shownGroup(items, null);
+  view.group = group;
+  app.innerHTML = `
+    <h1 tabindex="-1">${group ? esc(group) : "フォルダなし"}</h1>
+    ${noticeHtml()}
+    ${group ? "" : recipeFilterHtml()}
+    ${!group && hasOrigins(items) ? sortPickerHtml() : ""}
+    ${group ? "" : `<p>${recipeFilter === "all" ? "" : `${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}どのフォルダにも入っていないレシピが${items.length}件あります。レシピの画面の「その他の操作」で、フォルダに移せます。</p>`}
+    <p>${sortNoteText(items, null, group)}</p>
+    ${sortedListHtml(items, null, group)}`;
+}function dripBagIntroHtml() {
   return `<h2>このレシピ集について</h2>
     <p>お店で買えるドリップバッグを、メーカーの公式の淹れ方に合わせてタイマーにしました。袋の小さな文字を読まなくても、声と音の合図で淹れられます。</p>
     <p>味の特徴や、よいところと気をつけたいところは、レシピの画面の「準備」で読めます。</p>
@@ -6330,18 +6829,32 @@ function renderFolder() {
   const folder = folderById(view.folderId);
   if (!folder) { view = { kind: "collection" }; renderCollection(); return; }
   const items = orderedRecipes(recipes.filter((r) => recipeFolderId(r) === folder.id && matchesFilter(r)));
+  const inner = visibleFoldersIn(folder.id);
+  const group = shownGroup(items, folder.id);
+  view.group = group;
+  if (group) {
+    app.innerHTML = `
+    <h1 tabindex="-1">${esc(group)}</h1>
+    ${noticeHtml()}
+    <p>${sortNoteText(items, folder.id, group)}</p>
+    ${sortedListHtml(items, folder.id, group)}`;
+    return;
+  }
   app.innerHTML = `
     <h1 tabindex="-1">${esc(folder.name)}</h1>
     ${noticeHtml()}
-    <p><button type="button" data-act="collection">みんなのレシピ集へ戻る</button></p>
     ${folder.name === DRIPBAG_FOLDER_NAME ? dripBagIntroHtml() : ""}
     ${recipeFilterHtml()}
-    <h2>レシピ一覧</h2>
-    <p>${recipeFilter === "all" ? "" : `${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}${items.length}件のレシピがあります。レシピ名を押すとタイマー画面へ進みます。</p>
-    ${items.length ? items.map((r) => recipeItemHtml(r)).join("") : "<p>表示できるレシピがありません。「表示する種類」で「すべてのレシピ」を選ぶと、フォルダの中身が全部見えます。</p>"}
+    ${hasOrigins(items) ? sortPickerHtml() : ""}
+    ${inner.length ? `<p>${recipeFilter === "all" ? "" : `${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}中に${inner.length}個のフォルダがあります。</p>${inner.map((f) => folderButtonHtml(f)).join("")}` : ""}
+    ${items.length || !inner.length ? `<h2>レシピ一覧</h2>
+    <p>${recipeFilter === "all" || inner.length ? "" : `${RECIPE_FILTER_LABEL[recipeFilter]}だけを表示しています。`}${items.length}件のレシピがあります。${sortNoteText(items, folder.id, null)}</p>` : ""}
+    ${sortedListHtml(items, folder.id, null)}
+    ${!items.length && !inner.length ? `<p>${recipeFilter === "all" ? "このフォルダのレシピはまだありません。" : "表示できるレシピがありません。「表示する種類」で「すべてのレシピ」を選ぶと、フォルダの中身が全部見えます。"}</p>` : ""}
     <h2>その他</h2>
     <div class="row">
       <button type="button" data-act="newInFolder" data-id="${folder.id}">このフォルダに新しいレシピを作る</button>
+      <button type="button" data-act="newSubfolder" data-id="${folder.id}">この中に新しいフォルダを作る</button>
     </div>
     <h2>フォルダの管理</h2>
     ${folderActionsHtml(folder)}
@@ -6349,10 +6862,12 @@ function renderFolder() {
 }
 function renderFolderForm() {
   const editing = view.folderId != null ? folderById(view.folderId) : null;
+  const parent = editing ? folderById(editing.parentId) : folderById(view.parentId);
+  const parentId = parent ? parent.id : null;
   app.innerHTML = `
     <h1 tabindex="-1">${editing ? "フォルダ名を変更" : "新しいフォルダ"}</h1>
     ${noticeHtml()}
-    <p>フォルダ名は、人の名前などがおすすめです。その人のレシピを、名前のフォルダにまとめられます。</p>
+    <p>${parent ? `「${esc(parent.name)}」フォルダの中のフォルダです。人やテーマごとに、さらに分けられます。` : "フォルダ名は、人の名前などがおすすめです。その人のレシピを、名前のフォルダにまとめられます。"}</p>
     <form id="folderForm">
       <p><label for="folderName">フォルダ名</label>
       <input id="folderName" name="name" type="text" value="${editing ? esc(editing.name) : ""}" required></p>
@@ -6366,20 +6881,20 @@ function renderFolderForm() {
     ev.preventDefault();
     const fd = new FormData(ev.target);
     const name = String(fd.get("name") || "").trim();
-    const error = folderNameError(name, editing ? editing.id : null);
+    const error = folderNameError(name, editing ? editing.id : null, parentId);
     if (error) { showNotice(error); return; }
     if (editing) {
-      folders = folders.map((f) => (f.id === editing.id ? { id: f.id, name } : f));
+      folders = folders.map((f) => (f.id === editing.id ? Object.assign({}, f, { name }) : f));
       saveFolders();
       notice = `フォルダ名を「${name}」に変更しました。`;
       view = view.returnTo && view.returnTo.kind === "folder"
         ? { kind: "folder", folderId: editing.id }
         : { kind: "collection" };
     } else {
-      const folder = { id: nextId(folders), name };
+      const folder = { id: nextId(folders), name, parentId };
       folders = [...folders, folder];
       saveFolders();
-      notice = `「${name}」フォルダを作りました。レシピの編集画面で、このフォルダを選べます。`;
+      notice = `「${name}」フォルダを作りました。レシピの画面の「その他の操作」で、このフォルダに移せます。`;
       view = { kind: "folder", folderId: folder.id };
     }
     render(true);
@@ -8321,7 +8836,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "1.4.16";
+const APP_VERSION = "2.0";
 const APP_VERSION_DATE = "2026年12月23日";
 function renderHowto() {
   app.innerHTML = `
@@ -8400,12 +8915,30 @@ function renderHowto() {
       <li>新しいレシピ: トップの「レシピ一覧」の中にあります。まずコーヒー、ティー、ラテ、フード、お菓子からジャンルを選びます。グラムや温度は1桁ずつ、時刻は分と秒をピッカーで選べます。iPhoneでは、キーボードの上の「次へ」で順に進めます。最後に「自分だけ」か「みんなに公開」を選んで「保存する」を押します。公開を選ぶと、共有用の文章をコピーできます。数字を文字で打ち込む今までの画面も、ジャンルを選ぶ画面から開けます。</li>
       <li>テキストから読み込む: 人から受け取ったレシピの文章を貼り付けて読み込みます。時刻は「150」「2:30」「2分30秒」のどれでも書けます。</li>
       <li>複製と書き出し: タイマー画面の「その他の操作」にあります。最初から入っているレシピは編集できないので、複製してから自分用に直します。自分で作ったレシピは、ここから編集と削除もできます。</li>
-      <li>みんなのレシピ集: 人ごとのフォルダにレシピをまとめる場所です。フォルダを開かなくても、レシピ名から直接タイマー画面へ進めます。</li>
+      <li>みんなのレシピ集: 人ごとのフォルダにレシピをまとめる場所です。フォルダの名前がボタンで並び、押すと中のレシピが出ます。フォルダの中に、フォルダも作れます。レシピを別のフォルダに入れるときは、レシピの画面の「その他の操作」でフォルダを選び、「選んだフォルダに移す」を押します。</li>
       <li>みんなが公開したレシピ: みんなのレシピ集の最初のボタンから開きます。アプリを使っている人が公開したレシピを、インターネットから読み込んで、自分のレシピに取り込めます。自分のレシピは、新しいレシピの最後の「みんなに公開」か、書き出しの画面の「みんなに公開する」で公開できます。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。</li>
       <li>表示する種類: トップのピッカーで、コーヒー、ティー、ラテ、フード、お菓子のどれかに絞れます。</li>
       <li>市販のドリップバッグのレシピ集: トップの「レシピ一覧」の中にあるボタンから開きます。スターバックス、ドトール、UCC、AGF、カルディ、コンビニ（セブン-イレブン、ファミリーマート、ローソン）、無印良品、トップバリュなどのドリップバッグを、メーカーの公式の淹れ方に合わせて淹れられます。公式の淹れ方がウェブにないものは、アプリの目安です。</li>
     </ul>
     <p>※レシピと設定は、このブラウザの中に保存されます。別の端末やブラウザへまとめて移すときは、設定の「記録のバックアップ」を使ってください。レシピを1件だけ人に渡すときは、書き出しと読み込みが便利です。</p>
+
+    <h2>コーヒーのレシピを豆でまとめる</h2>
+    <p>同じ豆のレシピは、いくつあっても、一覧では1つのボタンにまとまります。「（4通り）」は、淹れ方が4つあるという意味です。</p>
+    <ul>
+      <li>豆を開く: 前回使った淹れ方で、タイマー画面が開きます。まだ使っていなければ、点数がいちばん高いものです。</li>
+      <li>淹れ方を選ぶ: タイマー画面の「開始」などのボタンのあとにあります。点数の高い順に並びます。</li>
+      <li>1つだけ変えて試す: 挽き目、湯温、豆の量、お湯の量、蒸らしの長さ、落ち切りの時刻から1つを選び、新しい値を入れます。同じ豆の中に「挽き目28番」のような名前で保存されるので、一覧のボタンは増えません。元のレシピも残ります。いらなくなったら、その淹れ方を開いて「その他の操作」の「削除」で消せます。</li>
+    </ul>
+    <p>記録で「次回に向けて、いちばん気になったこと」を選ぶと、調整ヒントの下に「このヒントで次の淹れ方を作る」が出ることがあります。押すと、変えるところを選んだ状態で「1つだけ変えて試す」が開きます。</p>
+    <p>器具に迷ったら、トップの「その他の機能」にある「制作者のおすすめ器具」をどうぞ。初めての人向けと、こだわりたい人向けに分けています。</p>
+    <p>並べ方は、フォルダの画面か設定の「コーヒーの並べ方」で選べます。レシピは動かないので、いつでも変えられます。</p>
+    <ul>
+      <li>豆ごと（初期値）: すぐに豆の名前が並びます。迷ったらこれがおすすめです。</li>
+      <li>国ごと: エチオピア、ケニアなどを選んでから、豆を選びます。いくつかの国の豆を混ぜたものは「ブレンド」に入ります。</li>
+      <li>購入店ごと: 買ったお店を選んでから、豆を選びます。</li>
+    </ul>
+    <p>※国や購入店が分からないレシピは「国が未記入」「購入店が未記入」に入ります。自分のレシピは、「その他の操作」の「編集」で、あとから書き足せます。</p>
+    <p>※紅茶、フード、お菓子、市販のドリップバッグは、今までどおり1つずつ並びます。</p>
 
     <h2>設定</h2>
     <p>トップの「その他の機能」の最初にある「設定」から開きます。選んだその場で保存されます。</p>
@@ -8473,6 +9006,7 @@ function renderHowto() {
     <h2>バージョンと更新履歴</h2>
     <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。</p>
     <ul>
+      <li>2.0: みんなのレシピ集を、フォルダのボタンだけが並ぶ形にしました。同じ豆のレシピを1つのボタンにまとめ、豆ごと、国ごと、購入店ごとの並べ方を選べるようにしました。1つだけ変えて試すボタンを足し、感想の調整ヒントからも進めるようにしました。「制作者のおすすめ器具」の紹介と、メキシコのゲイシャのレシピを足しました。フォルダの中にフォルダを作り、レシピを別のフォルダに移せるようにしました。入力の間違いなどのお知らせが出ないことがあったのを直しました。</li>
       <li>1.4.16: 最初の指示の声が終わってから、開始の合図が鳴るまでの間を、約0.5秒から約2.5秒に延ばし、その間に「準備してください。」と言うようにしました。説明がシンプルでも詳しくでも同じです。</li>
       <li>1.4.15: 称号を手に入れたら、ホームのマスターがお祝いのひと言を言うようにしました。称号を手に入れる一杯だけ、締めの音がお祝いのファンファーレになります。</li>
       <li>1.4.14: コーヒーを淹れたあとなどに、クイズの正解の音やお祝いの音が鳴らないことがあったのを直しました。次の称号まであと1杯になったら、ホームのマスターの最初のひと言で、必ず予告するようにしました。</li>
@@ -8970,6 +9504,97 @@ function renderCharm() {
 }
 
 /* ---------- drip coffee guide ---------- */
+/* 制作者のおすすめ器具: what the app's maker uses. The maker's own impression,
+   the makers' and shop's facts (official pages read on 2026-12-23) and this
+   app's advice are worded apart. No prices, no affiliate links. */
+function renderGear() {
+  const link = (url, text) => `<p><a href="${url}" target="_blank" rel="noopener">${text}</a></p>`;
+  app.innerHTML = `
+    <h1 tabindex="-1">制作者のおすすめ器具</h1>
+    ${noticeHtml()}
+    <p><button type="button" data-act="back">${backLabel()}</button></p>
+    <p>このアプリの制作者（KT）が実際に使っている器具の紹介です。初めての人は「はじめての人へ」だけで十分です。味を細かく決めたい人は、その先もどうぞ。</p>
+    <p>※名前のあとの「（視覚障害者向け）」は、視覚障害のある人にもおすすめできるという、このアプリの印です。専用の商品とは限りません。</p>
+    <p>※紹介料の入るリンクは使っていません。値段と在庫は変わるので、お店で確かめてください。</p>
+
+    <h2>はじめての人へ</h2>
+    <p>最初から全部そろえなくて大丈夫です。ドリッパー、ペーパーフィルター、カップ、挽いてある粉があれば始められます。</p>
+    <p>1つ足すなら、スケール（はかり）がおすすめです。このアプリは注ぐ量をグラムで伝えるので、量が分かると同じ味に近づけやすくなります。家にあるキッチン用のはかりでもかまいません。まだはかりがなければ、計量スプーンと計量カップでも始められます。</p>
+    <p>次に足すなら、ミルです。淹れる直前に挽くと、香りがよく残ります。</p>
+
+    <h2>制作者のおすすめ</h2>
+    <h3>スケール: BOOKOO Themis Ultra（ブークー テミス ウルトラ）（視覚障害者向け）</h3>
+    <p>制作者の感想: 素晴らしいスケールです。画面が見えなくても使いやすいです。スマートフォンのアプリにつなぎ、重さを手元で確かめながら淹れています。</p>
+    <ul>
+      <li>0.1グラム単位で量れます。</li>
+      <li>「BOOKOO N」というアプリの「Mirror Mode（ミラーモード）」で、重さをスマートフォンに出して、スケールを操作できます。</li>
+      <li>左のボタンを素早く4回押すと、ボタンの音を出すか消すかを切り替えられます。</li>
+      <li>水やほこりに強い作り（IP67）で、USB-Cで充電します。</li>
+    </ul>
+    <p>向いている人: 注いだ量をスマートフォンで確かめたい人、エスプレッソも量りたい人。</p>
+    <p>気をつけること: 専用アプリの読み上げは、スマートフォンの機種やアプリの版で変わることがあります。ミラーモードには、スケール本体の更新が必要な場合があります。</p>
+    ${link("https://bookoocoffee.com/products/bookoo-themis-ultra-coffee-scale", "BOOKOO公式のThemis Ultraのページ（英語、新しいタブで開く）")}
+
+    <h3>手挽きミル: コマンダンテ C40（視覚障害者向け）</h3>
+    <p>制作者の感想: 素晴らしいミルです。カチカチというクリックを数えて挽き目を決めるので、目盛りが見えなくても同じ挽き目に戻せます。</p>
+    <ul>
+      <li>メーカーは、ハンドドリップの出発点を18から35クリックとしています。同じ豆でも、器具や豆の量、好みで変わります。</li>
+      <li>数字が小さいほど細かく、大きいほど粗くなります。</li>
+      <li>数え始めの「0」は、ミルを横向きに持って刃を少しずつ締め、ハンドルが自分の重さで落ちなくなった最初の位置です。手の感覚で分かります。</li>
+      <li>付属の容器には、豆が40グラム入ります。</li>
+    </ul>
+    <p>向いている人: 味を細かく決めたい人、同じ味を繰り返したい人。</p>
+    <p>気をつけること: 手で回すので、時間と力が要ります。手挽きミルの中では高価なほうです。急ぐ日や量が多い日は、電動ミルのほうが楽です。</p>
+    ${link("https://comandantegrinder.com/collections/c40", "コマンダンテ公式のC40のページ（英語、新しいタブで開く）")}
+
+    <h3>計量カップと計量スプーン（視覚障害者向け）</h3>
+    <p>制作者の感想: 音声は出ませんが、分かりやすくて使いやすいです。</p>
+    <p>スプーンはすりきり、カップは決まった目盛りまで、と手で確かめて量れます。電池も設定もいらないので、初めての人にも向いています。</p>
+    <p>日本点字図書館の「わくわく用具ショップ」には、次の商品があります。制作者が使っている物と同じとは限りません。</p>
+    <ul>
+      <li>計量カップ（3個組）: 50、100、200ミリリットルの3つです。内側に盛り上がった目盛りがあり、指先で確かめられます。</li>
+      <li>マグネット段々計量スプーン: 1本で、大さじ1、大さじ半分、小さじ1、小さじ半分を量れます。置いたまま中身を入れられます。</li>
+    </ul>
+    <p>気をつけること: この計量カップの耐熱温度は80度です。熱いお湯には使わないでください。やけどを防ぐため、熱いものの量を指で確かめるのもやめてください。水を量ってからケトルで沸かすと安全です。同じスプーン1杯でも、豆の種類や挽き目で重さは変わります。味を細かくそろえたいときは、スケールをどうぞ。</p>
+    ${link("https://yougu.nittento.or.jp/71505", "わくわく用具ショップの計量カップのページ（新しいタブで開く）")}
+    ${link("https://yougu.nittento.or.jp/71513", "わくわく用具ショップの計量スプーンのページ（新しいタブで開く）")}
+
+    <h2>日本点字図書館で買える音声グッズと目印</h2>
+    <p>日本点字図書館の「わくわく用具ショップ」にある、コーヒーに使えそうな道具です。制作者はまだ使っていないので、お店の説明をもとに紹介します。</p>
+    <h3>音声のはかり: GRUSボイスクッキングスケール（視覚障害者向け）</h3>
+    <p>重さを声で教えてくれるはかりです。3キログラムまで、1グラム単位で量れます。ボタンは5つで、器をのせてから0に戻せます。使い方も声で案内します。</p>
+    <p>気をつけること: 750グラムまでは、前後2グラムほどの誤差があります。お湯の量の目安には使えますが、豆を細かく量るのには向きません。防水ではありません。注いでいる間も続けて読み上げるかは確かめられていないので、買う前にお店に聞いてください。</p>
+    ${link("https://yougu.nittento.or.jp/71582", "わくわく用具ショップの音声のはかりのページ（新しいタブで開く）")}
+    <h3>音声タイマー: タニタ 音声タイマー（視覚障害者向け）</h3>
+    <p>押した時間と残り時間を声で教えてくれるタイマーです。ボタンは形で区別しやすく、音のほかに振動でも知らせます。スマートフォンを使わずに、蒸らしや紅茶の時間を計りたいときに向いています。</p>
+    <p>気をつけること: 裏に強い磁石があります。ペースメーカーなどの医療機器を使っている人は、体に密着させて長く使うのを控えるよう案内されています。このアプリのように、注ぐ量までは教えません。</p>
+    ${link("https://yougu.nittento.or.jp/71532", "わくわく用具ショップの音声タイマーのページ（新しいタブで開く）")}
+    <h3>目印のシール: 透明凸点シール（視覚障害者向け）</h3>
+    <p>触って分かる、小さな丸い突起のシールです。直径5ミリ、高さ1.5ミリです。ケトルやはかりの、よく使うボタンに貼ると、指で見つけやすくなります。</p>
+    <p>気をつけること: 熱くなるところに貼れるかは確かめられていません。ボタンの動きをじゃましない場所に貼ってください。</p>
+    ${link("https://yougu.nittento.or.jp/79118V", "わくわく用具ショップの透明凸点シールのページ（新しいタブで開く）")}
+
+    <h2>制作者が使っているドリッパー</h2>
+    <ul>
+      <li>HARIO V60 NEO: ふつうのV60よりお湯が速く抜けます。制作者の4:6メソッドのレシピで使っています。</li>
+      <li>HARIO V60: このアプリのサンプルのように、多くのレシピで使われる円すい形です。</li>
+      <li>カリタ ウェーブ: 底が平らな形です。注ぐ場所が少しずれても、味が変わりにくいと言われます。</li>
+    </ul>
+
+    <h2>こだわりたい人へ</h2>
+    <p>器具を替えるより、同じ器具で1つずつ変えるほうが、違いがよく分かります。</p>
+    <ol>
+      <li>スケールで、豆とお湯を毎回同じ量にします。</li>
+      <li>クリック数を、レシピの挽き目に「コマンダンテ30番」のように書きます。</li>
+      <li>飲んだら点数と、いちばん気になったことを記録します。</li>
+      <li>「このヒントで次の淹れ方を作る」か「1つだけ変えて試す」で、次の一杯を作ります。同じ豆の中に並ぶので、点数で比べられます。</li>
+    </ol>
+    <p>※器具の説明は、2026年12月23日に、メーカーと日本点字図書館のページで確かめた内容です。</p>
+    <div class="row">
+      <button type="button" data-act="guide">ドリップコーヒーについて</button>
+    </div>
+    <p><button type="button" data-act="back">${backLabel()}</button></p>`;
+}
 function renderGuide() {
   app.innerHTML = `
     <h1 tabindex="-1">ドリップコーヒーについて</h1>
@@ -8979,6 +9604,7 @@ function renderGuide() {
     <p>※ここは「淹れる行動の意味と理由」の場所です。健康・適量・カフェインや、飲むときの簡単な工夫は「コーヒーの魅力をもっと」にまとめました。</p>
     <div class="row">
       <button type="button" data-act="charm">コーヒーの魅力をもっと</button>
+      <button type="button" data-act="gear">制作者のおすすめ器具</button>
     </div>
 
     ${spotIllustrationHtml("read", true)}
@@ -10624,7 +11250,8 @@ function cleanBackupRecipe(r) {
   const draft = { name: typeof r.name === "string" ? r.name : "", beanGrams: num(r.beanGrams), waterTempC: num(r.waterTempC),
     totalWaterGrams: num(r.totalWaterGrams), drainSeconds: num(r.drainSeconds), steps };
   if (validateRecipeDraft(draft).length) return null;
-  return Object.assign(draft, {
+  return Object.assign(draft, originOf(r), {
+    variant: cleanLabel(r.variant, 100),
     sampleKey: r.sampleKey || undefined, ownerKey: r.ownerKey || undefined, teaKey: r.teaKey || undefined, catalogKey: r.catalogKey || undefined,
     category: RECIPE_CATEGORY_LABEL[r.category] ? r.category : "coffee",
     grindNote: typeof r.grindNote === "string" ? r.grindNote : "", memo: typeof r.memo === "string" ? r.memo : "",
@@ -10636,12 +11263,21 @@ function restoreBackup(data, withSettings) {
   try { localStorage.setItem(BEFORE_RESTORE_KEY, JSON.stringify({ at: new Date().toISOString(), data: snapshot })); } catch (e) {}
   const result = { added: 0, kept: 0, skipped: 0, recAdded: 0, recNewer: 0, recKept: 0, folders: 0 };
   const folderMap = new Map();
-  (Array.isArray(data.folders) ? data.folders : []).forEach((f) => {
-    if (!f || typeof f.name !== "string" || !f.name.trim()) return;
-    const had = folders.some((x) => x.name === f.name);
-    folderMap.set(f.id, ensureFolder(f.name).id);
+  // Matched by name and place; a parent is brought in before the
+  // folders inside it (backups from before 2.0 have no parents).
+  const inFolders = cleanFolderParents((Array.isArray(data.folders) ? data.folders : [])
+    .filter((f) => f && typeof f.name === "string" && f.name.trim())
+    .map((f) => ({ id: f.id, name: f.name, parentId: typeof f.parentId === "number" ? f.parentId : null })));
+  const bringFolder = (f) => {
+    if (folderMap.has(f.id)) return folderMap.get(f.id);
+    const up = f.parentId == null ? null : inFolders.find((x) => x.id === f.parentId);
+    const parentId = up ? bringFolder(up) : null;
+    const had = folders.some((x) => x.name === f.name && x.parentId === parentId);
+    folderMap.set(f.id, ensureFolder(f.name, parentId).id);
     if (!had) result.folders += 1;
-  });
+    return folderMap.get(f.id);
+  };
+  inFolders.forEach(bringFolder);
   const idMap = new Map();
   data.recipes.forEach((raw) => {
     const r = cleanBackupRecipe(raw);
@@ -10655,6 +11291,8 @@ function restoreBackup(data, withSettings) {
     idMap.set(raw.id, added.id);
     result.added += 1;
   });
+  // Copies from a backup made before 2.0 have no bean yet.
+  recipes = addOwnerBeans(recipes);
   saveRecipes();
   const records = loadRecords();
   const incoming = data.records && typeof data.records === "object" ? data.records : {};
@@ -10888,6 +11526,15 @@ function renderSettings() {
       <p class="setting-note">※初期値はアプリの声です。アプリの声: アプリが読み上げ、VoiceOverは自動では読みません。画面を消しても、ほかのアプリを開いても声が出ます。指示の文字は画面に出ているので、VoiceOverで読みたいときはいつでも読めます。VoiceOver: アプリは読み上げず、指示が変わるとVoiceOverが自動で読みます。画面を消すと読まれません。両方: アプリの声とVoiceOverが重なります。VoiceOverが話している間、iPhoneはアプリの音を小さくするので、声や合図が聞き取りにくくなることがあります。どれを選んでも合図音は鳴ります。「声なし」モードではVoiceOverになります。</p>
       </div>
       <div class="settings-group">
+      <h2>レシピの並べ方</h2>
+      <p class="setting-label"><label for="recipeSort">コーヒーの並べ方</label></p>
+      <p>
+      <select id="recipeSort" name="recipeSort">
+        ${optionsHtml(Object.entries(RECIPE_SORT_LABEL), s.recipeSort)}
+      </select></p>
+      <p class="setting-note">※豆ごと（初期値）: フォルダを開くと、すぐに豆の名前が並びます。国ごと、購入店ごと: 国やお店を選んでから、豆を選びます。レシピは動かないので、いつでも変えられます。フォルダの画面でも選べます。</p>
+      </div>
+      <div class="settings-group">
       <h2>キャラクター</h2>
       <p class="setting-label"><label for="imageCharacter">キャラクター</label></p>
       <p>
@@ -10969,6 +11616,7 @@ function renderSettings() {
       textSize: fd.get("textSize"),
       invert: fd.get("invert") === "on",
       costume: fd.get("costume"),
+      recipeSort: RECIPE_SORT_LABEL[fd.get("recipeSort")] ? fd.get("recipeSort") : "bean",
       commentMode: fd.get("commentMode"),
       commentFrequency: fd.get("commentFrequency"),
       startSound: fd.get("startSound"),
@@ -11063,6 +11711,8 @@ function renderForm() {
       <p><label for="fTotal">湯の総量（グラム、フード・お菓子は空欄でも可）</label><input id="fTotal" name="totalWaterGrams" type="number" step="any" min="0" value="${val(r.totalWaterGrams)}"></p>
       <p><label for="fGrind">挽き目・飲み方・分量メモ</label><input id="fGrind" name="grindNote" type="text" value="${val(r.grindNote)}"></p>
       <p><label for="fMemo">メモ</label><textarea id="fMemo" name="memo" rows="5">${val(r.memo)}</textarea></p>
+      ${editing && editing.sampleKey ? "" : originFieldsHtml("fOrigin", r, categoryOf(r) !== "coffee")}
+      <p id="fVariantRow" ${categoryOf(r) !== "coffee" ? "hidden" : ""}><label for="fVariant">淹れ方の名前（任意、同じ豆の中で見分ける名前。例は「挽き目28番」）</label><input id="fVariant" name="variant" type="text" maxlength="100" value="${val(r.variant)}"></p>
       <p><label for="fDrain">落ち切る・茶葉を取り出す・焼き上がる時刻（開始からの秒、任意）</label><input id="fDrain" name="drainSeconds" type="number" step="1" min="0" max="43200" value="${val(r.drainSeconds)}"></p>
       <h2>手順</h2>
       <p>時刻ごとに指示を読み上げます。フードとお菓子は、注ぐ量を空欄にして指示文だけでも使えます。</p>
@@ -11107,6 +11757,8 @@ function renderForm() {
         ? null
         : (folderById(num("folderId")) ? num("folderId") : null),
       name,
+      ...(fd.get("category") === "coffee" ? readOriginFields("fOrigin", !editing) : {}),
+      variant: fd.get("category") === "coffee" ? String(fd.get("variant") || "") : "",
       beanGrams: num("beanGrams"),
       waterTempC: num("waterTempC"),
       totalWaterGrams: num("totalWaterGrams"),
@@ -11129,9 +11781,7 @@ function renderForm() {
       brew = newBrew(recipe);
       view = { kind: "brew", recipeId: recipe.id };
     } else {
-      view = savedFolder
-        ? { kind: "folder", folderId: savedFolder.id }
-        : { kind: "collection" };
+      view = placeViewOf(recipe);
     }
     render(true);
   });
@@ -11348,6 +11998,7 @@ function renderPickerForm() {
       ${digitPickerHtml("pkTotal", totalName, "グラム", [1000, 100, 10, 1], false, null)}
       <p><label for="pkNote">${noteLabel(category)}（任意）</label><input id="pkNote" name="grindNote" type="text"></p>
       <p><label for="pkMemo">メモ（任意）</label><textarea id="pkMemo" name="memo" rows="4"></textarea></p>
+      ${category === "coffee" ? originFieldsHtml("pkOrigin", null, false) : ""}
       <h2>手順</h2>
       <p>時刻ごとに指示を読み上げます。${spec.drink ? "注ぐ量を全部0にすると、注がない手順になります。その場合は指示文を入れてください。" : "指示文を入れてください。"}</p>
       <div id="pickerStepRows"></div>
@@ -11371,7 +12022,7 @@ function renderPickerForm() {
         </select></p>
         <p id="pkOwnNameRow"><label for="pkOwnName">自分のフォルダの名前（人の名前など）</label>
         <input id="pkOwnName" name="ownFolderName" type="text" maxlength="50"></p>
-        <p>公開すると、保存と同時に、レシピとフォルダの名前がインターネットに送られ、アプリを使う誰でも「みんなが公開したレシピ」で見て取り込めるようになります。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。フォルダの名前には、本名ではなくニックネームを使うこともできます。</p>
+        <p>公開すると、保存と同時に、レシピ（入れた豆の名前、国、購入店も）とフォルダの名前がインターネットに送られ、アプリを使う誰でも「みんなが公開したレシピ」で見て取り込めるようになります。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。フォルダの名前には、本名ではなくニックネームを使うこともできます。</p>
         <p>保存したあとに共有用の文章も表示するので、コピーして知り合いに直接送ることもできます。</p>
       </div>
       <div class="row">
@@ -11469,6 +12120,7 @@ function submitPickerForm(category) {
     category,
     folderId,
     name,
+    ...(category === "coffee" ? readOriginFields("pkOrigin", true) : {}),
     beanGrams: draft.beanGrams,
     waterTempC: draft.waterTempC,
     totalWaterGrams: draft.totalWaterGrams,
@@ -11488,7 +12140,7 @@ function submitPickerForm(category) {
     view = { kind: "pickerShare", recipeId: recipe.id, folderName, sendState: "sending" };
     sendPickerShare(recipe, folderName);
   } else {
-    view = savedFolder ? { kind: "folder", folderId: savedFolder.id } : { kind: "collection" };
+    view = placeViewOf(recipe);
   }
   render(true);
 }
@@ -11795,7 +12447,7 @@ function importPublicEntry(entry) {
   const folder = ensureFolder(entry.folderName);
   const d = entry.draft;
   const recipe = withCumulative({
-    id: nextId(recipes), name: d.name, category: categoryOf(d), beanGrams: d.beanGrams,
+    id: nextId(recipes), name: d.name, category: categoryOf(d), ...originOf(d), beanGrams: d.beanGrams,
     waterTempC: d.waterTempC, folderId: folder.id,
     totalWaterGrams: d.totalWaterGrams, grindNote: d.grindNote, memo: d.memo,
     drainSeconds: d.drainSeconds,
@@ -11849,7 +12501,7 @@ function renderImport() {
     const folderValue = document.getElementById("importFolder").value;
     const importFolderId = folderValue === "" ? null : Number(folderValue);
     const recipe = withCumulative({
-      id: nextId(recipes), name: d.name, category: categoryOf(d), beanGrams: d.beanGrams, waterTempC: d.waterTempC,
+      id: nextId(recipes), name: d.name, category: categoryOf(d), ...originOf(d), beanGrams: d.beanGrams, waterTempC: d.waterTempC,
       folderId: folderById(importFolderId) ? importFolderId : null,
       totalWaterGrams: d.totalWaterGrams, grindNote: d.grindNote, memo: d.memo,
       drainSeconds: d.drainSeconds,
@@ -11863,7 +12515,7 @@ function renderImport() {
       ? `「${d.name}」を「${savedFolder.name}」フォルダに読み込みました。`
       : `「${d.name}」を読み込みました。`)
       + (result.errors.length ? " " + result.errors.join(" ") : "");
-    view = savedFolder ? { kind: "folder", folderId: savedFolder.id } : { kind: "collection" };
+    view = placeViewOf(recipe);
     render(true);
   });
 }
@@ -11882,7 +12534,7 @@ function renderExport() {
 <button type="button" data-act="back">${backLabel()}</button>
 </div>
 ${isBuiltInRecipe(r) ? "" : `<h2>みんなに公開する</h2>
-<p>このレシピを「みんなが公開したレシピ」に送ります。アプリを使う誰でも見て取り込めるようになります。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。フォルダの名前（${esc((folderById(recipeFolderId(r)) || { name: PICKER_EVERYONE_FOLDER }).name)}）も一緒に公開されます。</p>
+<p>このレシピを「みんなが公開したレシピ」に送ります。アプリを使う誰でも見て取り込めるようになります。公開をやめたいときは、レシピを削除するか、「みんなが公開したレシピ」の画面で取り下げられます。フォルダの名前（${esc(publicFolderNameOf(r))}）も一緒に公開されます。</p>
 <div id="publicAskArea"><button type="button" data-act="publicAsk" data-id="${r.id}">みんなに公開する</button></div>`}
 <h2>共有カード</h2>
 <p>レシピ名・豆量・湯温・総量・手順と、記録がある場合は味の総評（10点満点）・香り・甘み・酸味・苦み・コク（各5点満点）・テイストメモ・感想を、1枚のテキストにしました。コピーしてSNSなどに貼れます。</p>
@@ -12227,6 +12879,33 @@ function adjustHint(recipe, concern) {
       return "ちょうどよかったなら、次回も同じ豆の量、お湯の温度、挽き目で淹れてみてください。同じ味が出せたら、それがあなたの基準のレシピです。";
   }
   return "";
+}
+// The same advice as adjustHint(), as the one thing to change on the
+// 1つだけ変えて試す screen. Null = nothing on that screen would help.
+// The value itself is left to the reader; only the direction is given.
+function tweakSuggestion(recipe, concern) {
+  if (!adjustHint(recipe, concern)) return null;
+  const drip = isDripDrain("coffee", recipe);
+  const finer = { sour: true, fast: true, bitter: false, slow: false }[concern];
+  if (finer != null) {
+    if (drip) {
+      const comandante = /コマンダンテ/.test(recipe.grindNote || "");
+      return { key: "grind", text: `挽き目を一段階${finer ? "細かく" : "粗く"}するのがおすすめです。` +
+        (comandante ? `コマンダンテなら、今より1つか2つ${finer ? "小さい" : "大きい"}番号です。` : "") };
+    }
+    if (concern !== "sour" && concern !== "bitter") return null;
+    return { key: "drain", text: `浸けている時間を30秒ほど${finer ? "長く" : "短く"}するのがおすすめです。` };
+  }
+  if (concern === "weak" || concern === "strong") {
+    const g = Number(recipe.beanGrams);
+    const d = concern === "weak" ? 1 : -1;
+    return { key: "bean", text: g + d > 0 ? `お湯の量はそのままで、豆を${fmtNum(g + d)}グラムにするのがおすすめです。` : "お湯の量はそのままで、豆の量を変えるのがおすすめです。" };
+  }
+  return null;
+}
+function suggestionButtonHtml(recipe, concern) {
+  return tweakSuggestion(recipe, concern)
+    ? `<p><button type="button" data-act="tweak" data-id="${recipe.id}" data-concern="${concern}">このヒントで次の淹れ方を作る</button></p>` : "";
 }
 function normalizeRecord(record) {
   if (!record || typeof record !== "object") return null;
@@ -12970,7 +13649,8 @@ ${record.stamps.length ? `<p>テイストメモ</p>
 <p>${record.note ? `感想: ${esc(record.note)}` : "感想は未記入です。"}</p>
 ${adjustHint(r, record.concern) ? `<h3>次回の調整ヒント</h3>
 <p>前回いちばん気になったこと: ${esc(concernLabel(record.concern))}</p>
-<p>${esc(adjustHint(r, record.concern))}</p>` : ""}
+<p>${esc(adjustHint(r, record.concern))}</p>
+${brew.status === "idle" && !brew.starting ? suggestionButtonHtml(r, record.concern) : ""}` : ""}
 <p><button type="button" data-act="speakRecord">前回の記録を読み上げる</button></p>
 ${historySectionHtml(r)}
 </section>`;
@@ -12997,7 +13677,8 @@ ${historySectionHtml(r)}
 <h2 id="recordHeading" tabindex="-1">記録を残す</h2>
 ${brew.recordSaved ? `<p>記録を保存しました。次回このレシピを開いたときに表示されます。</p>
 ${totalChangeText(historyFor(r.id)) ? `<p>${esc(totalChangeText(historyFor(r.id)))}</p>` : ""}
-${adjustHint(r, record && record.concern) ? `<p>次回の調整ヒント: ${esc(adjustHint(r, record.concern))}</p>` : ""}` : ""}
+${adjustHint(r, record && record.concern) ? `<p>次回の調整ヒント: ${esc(adjustHint(r, record.concern))}</p>
+${brew.status === "finished" ? suggestionButtonHtml(r, record.concern) : ""}` : ""}` : ""}
 <p>※味の総評は10点満点、香り・甘み・酸味・苦み・コクはそれぞれ5点満点です。評価はどれも任意で、「未評価」のまま保存できます。感想だけでも保存できます。</p>
 <p class="taste-total-field"><label for="recordTotal">味の総評（10点満点）</label>
 <select id="recordTotal">
@@ -13129,6 +13810,7 @@ function renderBrew() {
     <h1 tabindex="-1">${esc(recipeDisplayName(r))}</h1>
     ${noticeHtml()}
     <div class="row" id="brewButtons"></div>
+    <div id="variantArea">${variantAreaHtml()}</div>
     ${imageShown() ? characterStageHtml(settings.imageCharacter, brewSceneInfo()) : ""}
     <p>${esc(recipeSummary(r, settings.instructionStyle, true))}</p>
     <p id="brewStatus">${esc(statusText())}</p>
@@ -13142,7 +13824,8 @@ function renderBrew() {
 <div id="recordArea">${recordAreaHtml()}</div>
 <div id="scaleArea">${scaleControlsHtml()}</div>
 <h2>準備</h2>
-    ${folderById(recipeFolderId(r)) ? `<p>フォルダ: ${esc(folderById(recipeFolderId(r)).name)}</p>` : ""}
+    ${folderById(recipeFolderId(r)) ? `<p id="brewFolder">フォルダ: ${esc(folderPathText(folderById(recipeFolderId(r))))}</p>` : ""}
+    ${isBeanSorted(r) && ORIGIN_KEYS.some((key) => r[key]) ? `<p>${ORIGIN_KEYS.map((key) => `${ORIGIN_LABEL[key]}: ${esc(r[key] || "未記入")}`).join("。")}。</p>` : ""}
     ${r.grindNote ? `<p>${noteLabel(categoryOf(r))}: ${esc(r.grindNote)}</p>` : ""}
     ${r.memo ? `<p>メモ: ${esc(r.memo)}</p>` : ""}
     ${beginnerEnabled(settings) && isDrinkCategory(categoryOf(r)) ? `<p>${esc(BEGINNER_INTRO)}</p>` : ""}
@@ -13200,6 +13883,8 @@ function renderBrewButtons() {
     if (operations) operations.innerHTML = recipeOperationsHtml(brew.recipe);
     const scale = document.getElementById("scaleArea");
     if (scale) scale.innerHTML = scaleControlsHtml();
+    const variants = document.getElementById("variantArea");
+    if (variants) variants.innerHTML = variantAreaHtml();
   }
   let html = "";
   if (brew.status === "idle" || brew.status === "finished") {
@@ -14390,6 +15075,7 @@ function startBrew() {
   unlockTrackElement();
   prepareTrack();
   brew.starting = true;
+  markBrewed(brew.recipe.id, Date.now());
   renderBrewButtons();
   refreshBrewTexts();
   playStartSound(settings.startSound);
@@ -14530,7 +15216,9 @@ app.addEventListener("click", (ev) => {
   const returnTo = view.kind === "collection"
     ? { kind: "collection" }
     : view.kind === "folder"
-    ? { kind: "folder", folderId: view.folderId }
+    ? { kind: "folder", folderId: view.folderId, group: view.group }
+    : view.kind === "unfiled"
+    ? { kind: "unfiled", group: view.group }
     : view.kind === "brew"
       ? { kind: "brew", recipeId: view.recipeId }
       : { kind: "list" };
@@ -14591,7 +15279,7 @@ app.addEventListener("click", (ev) => {
       if (!r) break;
       view.sendState = "sending";
       render();
-      sendPickerShare(r, view.folderName || (folderById(recipeFolderId(r)) || { name: PICKER_EVERYONE_FOLDER }).name);
+      sendPickerShare(r, view.folderName || publicFolderNameOf(r));
       break;
     }
     case "publicAsk": {
@@ -14616,7 +15304,7 @@ app.addEventListener("click", (ev) => {
     case "publicSendExport": {
       const r = recipes.find((x) => x.id === id);
       if (!r) break;
-      const folderName = (folderById(recipeFolderId(r)) || { name: PICKER_EVERYONE_FOLDER }).name;
+      const folderName = publicFolderNameOf(r);
       view = { kind: "pickerShare", recipeId: r.id, folderName, sendState: "sending", returnTo: view.returnTo };
       notice = "";
       render(true);
@@ -14694,6 +15382,7 @@ app.addEventListener("click", (ev) => {
         ownerKey: undefined,
         teaKey: undefined,
         catalogKey: undefined,
+        variant: "",
         folderId: recipeFolderId(source),
         steps: source.steps.map((step) => Object.assign({}, step)),
       }));
@@ -14714,6 +15403,7 @@ app.addEventListener("click", (ev) => {
     case "guide": notice = ""; view = { kind: "guide", returnTo }; render(true); break;
     case "charm": notice = ""; view = { kind: "charm", returnTo }; render(true); break;
     case "zukan": notice = ""; view = { kind: "zukan", returnTo }; render(true); break;
+    case "gear": notice = ""; view = { kind: "gear", returnTo }; render(true); break;
     case "titles": notice = ""; view = { kind: "titles", returnTo }; render(true); break;
     case "titleReset":
       notice = ""; titleResetConfirming = false;
@@ -14764,7 +15454,43 @@ app.addEventListener("click", (ev) => {
       }
       notice = ""; view = { kind: "export", recipeId: id, returnTo }; render(true); break;
     }
+    case "folderUp":
     case "openFolder": notice = ""; view = { kind: "folder", folderId: id }; render(true); break;
+    case "openGroup": notice = ""; view = Object.assign({}, view, { group: btn.dataset.group }); render(true); break;
+    case "openBean": {
+      const list = variantsOf(recipes.find((x) => x.id === id));
+      if (!list.length) break;
+      const r = firstVariant(list);
+      notice = "";
+      brew = newBrew(r);
+      view = { kind: "brew", recipeId: r.id };
+      render(true);
+      break;
+    }
+    case "tweak": {
+      if (brew && (brew.starting || brew.status === "running" || brew.status === "paused")) break;
+      notice = ""; view = { kind: "tweak", recipeId: id, concern: btn.dataset.concern || "", returnTo }; render(true); break;
+    }
+    case "openUnfiled": notice = ""; view = { kind: "unfiled" }; render(true); break;
+    case "newSubfolder": notice = ""; view = { kind: "folderForm", folderId: null, parentId: id, returnTo }; render(true); break;
+    case "moveRecipe": {
+      const r = recipes.find((x) => x.id === id);
+      const select = document.getElementById("moveFolder");
+      if (!r || r.sampleKey || !select) break;
+      const target = select.value === "" ? null : folderById(Number(select.value));
+      const targetId = target ? target.id : null;
+      if (recipeFolderId(r) === targetId) { showNotice("今のフォルダと同じです。移す先のフォルダを選んでください。"); break; }
+      recipes = recipes.map((x) => (x.id === id ? Object.assign({}, x, { folderId: targetId }) : x));
+      saveRecipes();
+      // The open brew holds its own copies of the recipe.
+      if (brew && brew.recipe.id === id) {
+        brew.recipe = Object.assign({}, brew.recipe, { folderId: targetId });
+        if (brew.baseRecipe) brew.baseRecipe = Object.assign({}, brew.baseRecipe, { folderId: targetId });
+      }
+      render();
+      showNotice(target ? `「${folderPathText(target)}」フォルダに移しました。` : "「フォルダなし」に移しました。");
+      break;
+    }
     case "newFolder": notice = ""; view = { kind: "folderForm", folderId: null, returnTo }; render(true); break;
     case "renameFolder": notice = ""; view = { kind: "folderForm", folderId: id, returnTo }; render(true); break;
     case "deleteFolder": {
@@ -14782,16 +15508,26 @@ app.addEventListener("click", (ev) => {
     }
     case "deleteFolderYes": {
       const folder = folderById(id);
-      // Recipes in the folder are kept; they move to フォルダなし.
-      recipes = recipes.map((r) => (r.folderId === id ? Object.assign({}, r, { folderId: null }) : r));
+      const parent = folder ? folderById(folder.parentId) : null;
+      const parentId = parent ? parent.id : null;
+      // Recipes in the folder are kept; they move one step up, and so do
+      // the folders inside it (numbered if that name is taken there).
+      recipes = recipes.map((r) => (r.folderId === id ? Object.assign({}, r, { folderId: parentId }) : r));
       saveRecipes();
+      const hadInner = childFolders(id).length > 0;
       folders = folders.filter((f) => f.id !== id);
+      folders.filter((f) => f.parentId === id).forEach((f) => {
+        const taken = (name) => folders.some((x) => x.id !== f.id && x.parentId === parentId && x.name === name);
+        let name = f.name;
+        for (let n = 2; taken(name); n += 1) name = `${f.name} ${n}`;
+        folders = folders.map((x) => (x.id === f.id ? Object.assign({}, x, { name, parentId }) : x));
+      });
       saveFolders();
       confirmDeleteFolderId = null;
       notice = folder
-        ? `「${folder.name}」フォルダを削除しました。中にあったレシピは「フォルダなし」に移しました。`
+        ? `「${folder.name}」フォルダを削除しました。中にあったレシピは「${parent ? parent.name : "フォルダなし"}」に移しました。${hadInner ? `中のフォルダは「${parent ? parent.name : "みんなのレシピ集"}」に移しました。` : ""}`
         : "フォルダを削除しました。";
-      view = { kind: "collection" };
+      view = parent ? { kind: "folder", folderId: parent.id } : { kind: "collection" };
       render(true);
       break;
     }
@@ -14854,6 +15590,7 @@ app.addEventListener("click", (ev) => {
         delete records[String(id)];
         try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) {}
       }
+      markBrewed(id, null);
       const savedBrew = loadSavedBrew();
       if (savedBrew && savedBrew.recipeId === id) clearSavedBrew();
       const publicPosts = activePublicPostsOf(id);
@@ -14870,8 +15607,8 @@ app.addEventListener("click", (ev) => {
       // The recipe screen it was deleted from no longer exists:
       // return to its folder, or to the list.
       view = folderId != null && folderById(folderId)
-        ? { kind: "folder", folderId }
-        : { kind: "collection" };
+        ? placeViewOf(r)
+        : unfiledRecipes().length ? { kind: "unfiled" } : { kind: "collection" };
       render(true);
       break;
     }
@@ -15267,7 +16004,7 @@ app.addEventListener("click", (ev) => {
       break;
     }
     case "leaveBrew": {
-      const folderId = brew ? recipeFolderId(brew.recipe) : null;
+      const place = brew ? placeViewOf(brew.recipe) : { kind: "collection" };
       const wasSample = !!(brew && brew.recipe.sampleKey);
       if (brew) {
         if (brew.startTimeout) clearTimeout(brew.startTimeout);
@@ -15277,8 +16014,7 @@ app.addEventListener("click", (ev) => {
         brew = null;
       }
       notice = "";
-      view = folderId != null ? { kind: "folder", folderId }
-        : wasSample ? { kind: "list" } : { kind: "collection" };
+      view = wasSample ? { kind: "list" } : place;
       render(true);
       break;
     }
@@ -15293,13 +16029,37 @@ app.addEventListener("change", (ev) => {
     togglePickerShareAreas();
     return;
   }
+  if (ev.target && ev.target.dataset && ev.target.dataset.origin) { originPickerChanged(ev.target); return; }
+  if (ev.target && ev.target.id === "fCategory") {
+    const coffee = ev.target.value === "coffee";
+    ["fOriginOrigin", "fVariantRow"].forEach((elId) => { const el = document.getElementById(elId); if (el) el.hidden = !coffee; });
+    return;
+  }
+  if (ev.target && ev.target.id === "recipeSortSelect") {
+    if (RECIPE_SORT_LABEL[ev.target.value]) settings.recipeSort = ev.target.value;
+    saveSettings();
+    render();
+    const sortPicker = document.getElementById("recipeSortSelect");
+    if (sortPicker) sortPicker.focus();
+    return;
+  }
+  if (ev.target && ev.target.id === "variantSelect") {
+    const r = recipes.find((x) => x.id === Number(ev.target.value));
+    if (!r || !brew || brew.starting || brew.status !== "idle") return;
+    stopTicking(); cancelScheduled(); stopSpeech(); stopKeepAlive();
+    notice = "";
+    brew = newBrew(r);
+    view = { kind: "brew", recipeId: r.id };
+    render();
+    const variantPicker = document.getElementById("variantSelect");
+    if (variantPicker) variantPicker.focus();
+    return;
+  }
   if (!ev.target || ev.target.id !== "recipeFilterSelect") return;
   if (RECIPE_FILTER_LABEL[ev.target.value]) recipeFilter = ev.target.value;
   confirmDeleteId = null;
   confirmDeleteFolderId = null;
-  if (view.kind === "folder") renderFolder();
-  else if (view.kind === "collection") renderCollection();
-  else renderList();
+  render();
   const picker = document.getElementById("recipeFilterSelect");
   if (picker) picker.focus();
 });
