@@ -2,6 +2,15 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 2.0.1 (2026-12-23)
+
+- 豆の一覧のボタンに、国の名前を入れました。
+- 「このアプリの使い方」を短く書き直しました。設定を変えないときの動きを中心にし、変えたいときの方法を添えました。
+- 「ドリップコーヒーについて」に、お店で粉にしてもらう頼み方、手で回すミルと電動ミルの使い方、豆と粉の保存を足しました。
+- 読み物を短く分かりやすく書き直しました。健康の話と商品の説明を確かめ直し、正確でない書き方を直しました。
+
+English: Bean buttons now include the country, and the how-to screen and reading pages are rewritten to be shorter and simpler. Added how to ask a shop to grind beans and how to use hand and electric grinders. Health notes and product facts were rechecked and corrected.
+
 ## 2.0 (2026-12-23)
 
 - 「みんなのレシピ集」を、フォルダのボタンだけが並ぶ形にしました。フォルダを押すと、中のレシピが並びます。フォルダの名前は見出しではなくボタンです。名前のあとの件数は、中のフォルダの分も含みます。
