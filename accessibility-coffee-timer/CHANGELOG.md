@@ -2,6 +2,15 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 2.0.2 (2026-12-23)
+
+- 「制作者のおすすめ器具」のコマンダンテの説明を直しました。「（視覚障害者向け）」の印を外し、ドイツ製で、挽いた粉の大きさが正確にそろうことを特徴として書きました。ミルは、最初は好きなものでよいことも足しました。
+- ドリッパーの説明を、V60、V60 NEOの順にし、V60 NEOはV60との違いだけを書きました。
+- ドトールのプレミアム マイルドブレンドの説明を、クイズと「きょうの図鑑ひとこと」でも、公式の「炭火焙煎」に合わせました。
+- 指示の言い方の初期値を「詳しく」にし、使い方と設定の説明も合わせました。すでに保存されている設定は変わりません。
+
+English: Corrected the Comandante, V60 and V60 NEO descriptions on the recommended gear screen, and the roasting description of a Doutor blend in the quiz and the daily note. Detailed spoken instructions are now the default for new users; saved settings are kept.
+
 ## 2.0.1 (2026-12-23)
 
 - 豆の一覧のボタンに、国の名前を入れました。
