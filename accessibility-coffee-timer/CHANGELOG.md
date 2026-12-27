@@ -2,6 +2,12 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 2.1.1 (2026-12-27)
+
+- 設定の「注ぎ始めるまでの待ち時間」を、「音」の最初の項目に移しました。前は合図の試聴ボタンの後ろにあり、見つけにくい場所でした。選んだ秒数は変わりません。
+
+English: The start wait is now the first item under Sound in the settings, so it is easier to find. The saved value is kept.
+
 ## 2.1 (2026-12-27)
 
 - 設定の「音」に「注ぎ始めるまでの待ち時間」を足しました。最初の指示の声が終わってから、開始の合図（ピロリーン）が鳴るまでの時間です。3、5、7、10、15、20、30秒から選べます。初期値は5秒です（今までは約2.5秒）。

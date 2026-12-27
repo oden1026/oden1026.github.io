@@ -9130,7 +9130,7 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "2.1";
+const APP_VERSION = "2.1.1";
 const APP_VERSION_DATE = "2026年12月27日";
 // 使い方: short, and only what happens with the settings left as they are.
 // A different setting is one line: 「…たいとき: 設定の…」. No ※ notes, and
@@ -9205,7 +9205,7 @@ function renderHowto() {
       <li>声を変えたいとき: 「読み上げの声」で、女性と男性、合わせて4種類の声から選びます。</li>
       <li>VoiceOverで指示を聞きたいとき: 「指示を読むのは」で「VoiceOver」を選びます。アプリの声は止まり、音だけが鳴ります。画面を消すと、指示は読まれません。</li>
       <li>10秒ごとの音を消したいとき: 「10秒ごとの合図」で「なし」を選びます。</li>
-      <li>注ぎ始めるまでの時間を変えたいとき: 「注ぎ始めるまでの待ち時間」で、3秒から30秒の間で選びます。最初は5秒です。</li>
+      <li>注ぎ始めるまでの時間を変えたいとき: 「注ぎ始めるまでの待ち時間」で、3秒から30秒の間で選びます。設定の最初の項目です。初期値は5秒です。</li>
       <li>5秒前の予告を消したいとき: 「5秒前予告」をオフにします。</li>
       <li>待つ間に話を聞きたいとき: 「コメントモード」で、楽しい一言か解説を選びます。</li>
       <li>文字を大きくしたいとき: 「文字サイズ」で「大きい」か「特大」を選びます。</li>
@@ -9243,7 +9243,7 @@ function renderHowto() {
     </ul>
 
     <h2>バージョン</h2>
-    <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。注ぎ始めるまでの待ち時間を、設定で3秒から30秒の間で選べるようにしました。最初は5秒です。待たずに始められる「今すぐ始める」ボタンも足しました。レシピは、豆を選んでから、その中の一覧で選ぶ形にしました。少し変えて淹れた一杯は、記録だけ残すことも、レシピとして保存することもできます。</p>
+    <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。注ぎ始めるまでの待ち時間を、設定の最初の項目で、3秒から30秒の間で選べるようにしました。初期値は5秒です。待たずに始められる「今すぐ始める」ボタンも足しました。レシピは、豆を選んでから、その中の一覧で選ぶ形にしました。少し変えて淹れた一杯は、記録だけ残すことも、レシピとして保存することもできます。</p>
     <p><a href="https://github.com/oden1026/oden1026.github.io/releases" target="_blank" rel="noopener">これまでの変更を見る（GitHub、新しいタブで開く）</a></p>
     <p><button type="button" data-act="back">${backLabel()}</button></p>`;
 }
@@ -11484,6 +11484,12 @@ function renderSettings() {
     <form id="settingsForm">
       <div class="settings-group">
       <h2>音</h2>
+      <p class="setting-label"><label for="startWait">注ぎ始めるまでの待ち時間</label></p>
+      <p>
+      <select id="startWait" name="startWait">
+        ${optionsHtml(START_WAIT_CHOICES.map((n) => [n, `${n}秒`]), s.startWait)}
+      </select></p>
+      <p class="setting-note">※初期値は${START_WAIT_DEFAULT}秒です。「開始」を押したあと、最初の指示の声が終わってから、開始の合図（ピロリーン）が鳴るまでの時間です。${START_WAIT_CHIME_FROM}秒以上にすると、合図の3秒前に短い音「ピロン」が鳴ります。待っている間に「今すぐ始める」を押すと、すぐに始まります。</p>
       <p class="setting-label"><label for="signalMode">10秒ごとの合図</label></p>
       <p>
       <select id="signalMode" name="signalMode">
@@ -11528,12 +11534,6 @@ function renderSettings() {
         <button type="button" data-act="tryDrain" aria-label="落ち切りの音「ぴろぴろりーん」を試聴">落ち切り</button>
         ${vibrationSupported() ? `<button type="button" data-act="tryVibration" aria-label="振動を試す（注ぐ合図の長い振動）">振動</button>` : ""}
       </div>
-      <p class="setting-label"><label for="startWait">注ぎ始めるまでの待ち時間</label></p>
-      <p>
-      <select id="startWait" name="startWait">
-        ${optionsHtml(START_WAIT_CHOICES.map((n) => [n, `${n}秒`]), s.startWait)}
-      </select></p>
-      <p class="setting-note">※初期値は${START_WAIT_DEFAULT}秒です。「開始」を押したあと、最初の指示の声が終わってから、開始の合図（ピロリーン）が鳴るまでの時間です。${START_WAIT_CHIME_FROM}秒以上にすると、合図の3秒前に短い音「ピロン」が鳴ります。待っている間に「今すぐ始める」を押すと、すぐに始まります。</p>
       <p class="setting-label"><label for="startSound">始まりの音</label></p>
       <p class="picker-row">
       <select id="startSound" name="startSound">
