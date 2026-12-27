@@ -2,6 +2,20 @@
 
 Accessibility Coffee Timer: https://oden1026.github.io/accessibility-coffee-timer/
 
+## 2.1 (2026-12-27)
+
+- 設定の「音」に「注ぎ始めるまでの待ち時間」を足しました。最初の指示の声が終わってから、開始の合図（ピロリーン）が鳴るまでの時間です。3、5、7、10、15、20、30秒から選べます。初期値は5秒です（今までは約2.5秒）。
+- 7秒以上を選ぶと、開始の合図の3秒前に、短い音「ピロン」が鳴ります。「10秒ごとの合図」で音を鳴らさない設定のときは鳴りません。
+- 待っている間、「開始」ボタンが「今すぐ始める」に変わります。押すと、待たずに始まります。
+- 待っている間にほかのアプリへ移っても、開始が遅れにくいようにしました。
+- 豆、粉、ドリップバッグの名前を押すと、その中のレシピの一覧が開くようにしました。レシピが1つだけのときも同じです。最近使ったものから並びます。
+- 豆の画面に「新しいレシピを追加」を足しました。その豆のレシピ、ほかの豆で使ったレシピ、白紙のどれかを元に作れます。豆の名前、国、購入店は自動で入ります。
+- 「1つだけ変えて試す」を「少し変えて淹れる」に変えました。いくつでも一度に変えられます。淹れただけではレシピは増えません。
+- 少し変えて淹れたあとは、「記録を残す」「レシピとして保存する」「記録を残して、レシピにも保存する」から選べます。記録だけ残したものは、豆の画面の「少し変えて淹れた記録」に並び、同じ内容でもう一度淹れたり、あとからレシピにしたりできます。バックアップにも入ります。
+- レシピを削除したあとに新しいレシピを作ると、削除したレシピの記録が出ることがあったのを直しました。
+
+English: The wait between the first announcement and the start note can now be set from 3 to 30 seconds (default 5, was about 2.5). Waits of 7 seconds or more get a short chime 3 seconds before the start, a "start now" button skips the wait, and the wait now keeps running when another app is in front. Choosing a bean, ground coffee or drip bag now opens its list of recipes, where new ones can be added from any recipe used before. A cup brewed with a few changes no longer becomes a recipe by itself: keep a record, save it as a recipe, or both.
+
 ## 2.0.2 (2026-12-23)
 
 - 「制作者のおすすめ器具」のコマンダンテの説明を直しました。「（視覚障害者向け）」の印を外し、ドイツ製で、挽いた粉の大きさが正確にそろうことを特徴として書きました。ミルは、最初は好きなものでよいことも足しました。

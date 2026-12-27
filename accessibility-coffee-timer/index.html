@@ -3625,6 +3625,15 @@ function cleanCharacterNames(v) {
     const src = v && typeof v === "object" ? v : {};
     return { kitten: cleanCharacterName(src.kitten), puppy: cleanCharacterName(src.puppy), hamster: cleanCharacterName(src.hamster) };
 }
+// 注ぎ始めるまでの待ち時間 (seconds after the first announcement). It was
+// fixed at 2.5 until 2.1. From START_WAIT_CHIME_FROM seconds on, a short
+// chime sounds 3 seconds before the start note.
+const START_WAIT_CHOICES = [3, 5, 7, 10, 15, 20, 30];
+const START_WAIT_DEFAULT = 5;
+const START_WAIT_CHIME_FROM = 7;
+function startWaitValue(v) {
+    return START_WAIT_CHOICES.includes(v) ? v : START_WAIT_DEFAULT;
+}
 function loadSettings() {
     try {
         const raw = localStorage.getItem(SETTINGS_KEY);
@@ -3729,6 +3738,7 @@ function loadSettings() {
                 // are left out). Older settings: image-only display was the
                 // sighted setup; everything else starts as blind.
                 // How coffee recipes are listed in a folder.
+                startWait: startWaitValue(parsed.startWait),
                 recipeSort: parsed.recipeSort === "country" || parsed.recipeSort === "shop" ? parsed.recipeSort : "bean",
                 audience: parsed.audience === "sighted" || parsed.audience === "blind"
                     ? parsed.audience
@@ -3768,6 +3778,7 @@ function loadSettings() {
         characterNames: cleanCharacterNames(null),
         showCharacterName: true,
         artStyle: "book",
+        startWait: START_WAIT_DEFAULT,
         recipeSort: "bean",
         // A first visit starts as 標準 (pictures, no
         // description text, voice and cues on). Settings saved by an
@@ -3841,6 +3852,8 @@ function loadSavedBrew() {
                 parsed.scaleFactor >= 0.1 && parsed.scaleFactor <= 10
                 ? parsed.scaleFactor : 1,
             scaleLabel: typeof parsed.scaleLabel === "string" ? parsed.scaleLabel : "",
+            trial: parsed.trial && typeof parsed.trial === "object" && parsed.trial.id === parsed.recipeId &&
+                Array.isArray(parsed.trial.steps) && parsed.trial.steps.length ? parsed.trial : null,
             savedAt: parsed.savedAt,
             left: parsed.left === true,
         };
@@ -5192,8 +5205,13 @@ function sameLabelKey(v) {
 function isBeanSorted(r) {
   return !!r && categoryOf(r) === "coffee" && !r.sampleKey && !r.catalogKey;
 }
+// What one button in a folder stands for (2.1): a bean, a bag of ground
+// coffee or a drip bag. A recipe with no bean name stands for itself.
+function isDripBag(r) { return !!r && String(r.catalogKey || "").startsWith("dripbag-"); }
+function isGrouped(r) { return isBeanSorted(r) || isDripBag(r); }
+function beanNameOf(r) { return r.bean || cleanLabel(r.name, 50); }
 function beanKeyOf(r) {
-  return sameLabelKey(r.bean) + "|" + sameLabelKey(r.shop);
+  return sameLabelKey(beanNameOf(r)) + "|" + sameLabelKey(r.shop);
 }
 // The way of sorting in use in one folder. Where no recipe has a country
 // (or shop) at all, sorting by it would only add a step: beans instead.
@@ -5205,13 +5223,19 @@ function sortIn(folderId) {
 function groupLabelOf(r, mode) {
   return r[mode] || `${ORIGIN_LABEL[mode]}が未記入`;
 }
-// The recipes of the same bean in the same folder, best score first.
+// The recipes of the same bean in the same folder, last used first, then
+// by score.
 function variantsOf(r) {
-  if (!isBeanSorted(r) || !r.bean) return [];
-  const list = orderedRecipes(recipes.filter((x) => isBeanSorted(x) && x.bean &&
+  if (!isGrouped(r)) return [];
+  const last = loadLastBrewed();
+  const list = orderedRecipes(recipes.filter((x) => isGrouped(x) &&
     recipeFolderId(x) === recipeFolderId(r) && beanKeyOf(x) === beanKeyOf(r)));
-  const score = new Map(list.map((x) => [x.id, variantScore(x)]));
-  return list.sort((a, b) => (score.get(b.id) ?? -1) - (score.get(a.id) ?? -1));
+  const when = new Map(list.map((x) => [x.id, usedAt(x, last)]));
+  const score = new Map(list.map((x) => [x.id, variantScore(x) ?? -1]));
+  return list.sort((a, b) => when.get(b.id) - when.get(a.id) || score.get(b.id) - score.get(a.id));
+}
+function usedAt(r, last) {
+  return Number(last[String(r.id)]) || Date.parse((recordFor(r.id) || {}).at) || 0;
 }
 // The reader's own latest score; for the owner's recipes, else the one
 // in the memo.
@@ -5223,10 +5247,9 @@ function variantScore(r) {
 }
 function variantText(r) {
   const score = variantScore(r);
-  return (r.variant || recipeDisplayName(r)) + (score != null ? `、${fmtNum(score)}点` : "");
+  return (r.variant || (r.bean ? recipeDisplayName(r) : "元のレシピ")) + (score != null ? `、${fmtNum(score)}点` : "");
 }
-// Which recipe of a bean opens first: the one started last, else the one
-// recorded last, else the best score.
+// When each recipe was last started.
 const LAST_BREWED_KEY = "coffee-recipe-timer-last-brewed-v1";
 function loadLastBrewed() {
   try {
@@ -5239,11 +5262,6 @@ function markBrewed(recipeId, at) {
   if (at == null) delete all[String(recipeId)]; else all[String(recipeId)] = at;
   try { localStorage.setItem(LAST_BREWED_KEY, JSON.stringify(all)); } catch (e) {}
 }
-function firstVariant(list) {
-  const last = loadLastBrewed();
-  const when = (r) => Number(last[String(r.id)]) || Date.parse((recordFor(r.id) || {}).at) || 0;
-  return list.reduce((best, r) => (when(r) > when(best) ? r : best), list[0]);
-}
 // The list a recipe is found in: its folder, and with 国ごと or 購入店ごと
 // the country or shop inside it.
 function placeViewOf(r) {
@@ -5253,6 +5271,10 @@ function placeViewOf(r) {
   return folderId == null ? { kind: "unfiled", group } : { kind: "folder", folderId, group };
 }
 function listPlaceName(place) {
+  if (place.kind === "bean") {
+    const r = recipes.find((x) => x.id === place.recipeId);
+    return r ? beanNameOf(r) : "みんなのレシピ集";
+  }
   if (place.group) return place.group;
   const f = place.kind === "folder" ? folderById(place.folderId) : null;
   return f ? f.name : "フォルダなし";
@@ -5281,23 +5303,29 @@ function sortedListHtml(items, folderId, group) {
     const late = (name) => (name === BLEND_COUNTRY ? 1 : name === `${ORIGIN_LABEL[mode]}が未記入` ? 2 : 0);
     return [...counts.keys()].sort((a, b) => late(a) - late(b))
       .map((name) => choiceButtonHtml("openGroup", `data-group="${esc(name)}"`, `${name}（${counts.get(name)}件）`)).join("") +
-      rest.map((r) => recipeItemHtml(r)).join("");
+      groupedButtonsHtml(rest, mode);
   }
   if (group) sorted = sorted.filter((r) => groupLabelOf(r, mode) === group);
+  return groupedButtonsHtml([...sorted, ...rest], mode);
+}
+// One button per bean, ground coffee or drip bag, then the recipes that
+// are never grouped (tea, food, other ways of brewing).
+function groupedButtonsHtml(items, mode) {
   const beans = new Map();
-  sorted.filter((r) => r.bean).forEach((r) => {
+  items.filter(isGrouped).forEach((r) => {
     if (!beans.has(beanKeyOf(r))) beans.set(beanKeyOf(r), []);
     beans.get(beanKeyOf(r)).push(r);
   });
-  const names = [...beans.values()].map((l) => sameLabelKey(l[0].bean));
+  const names = [...beans.values()].map((l) => sameLabelKey(beanNameOf(l[0])));
   return [...beans.values()].map((l) => {
-    const twice = names.filter((n) => n === sameLabelKey(l[0].bean)).length > 1;
+    const name = beanNameOf(l[0]);
+    const twice = names.filter((n) => n === sameLabelKey(name)).length > 1;
     // The country too, unless the name or this screen already says it.
     const country = mode === "country" ? "" : (l.find((r) => r.country) || {}).country || "";
-    const shownCountry = country && !sameLabelKey(l[0].bean).includes(sameLabelKey(country)) ? `、${country}` : "";
+    const shownCountry = country && !sameLabelKey(name).includes(sameLabelKey(country)) ? `、${country}` : "";
     return choiceButtonHtml("openBean", `data-id="${l[0].id}"`,
-      `${l[0].bean}${shownCountry}${twice ? `、${l[0].shop || "購入店が未記入"}` : ""}${l.length > 1 ? `（${l.length}通り）` : ""}`);
-  }).join("") + sorted.filter((r) => !r.bean).map((r) => recipeItemHtml(r)).join("") + rest.map((r) => recipeItemHtml(r)).join("");
+      `${name}${shownCountry}${twice ? `、${l[0].shop || "購入店が未記入"}` : ""}${l.length > 1 ? `（${l.length}通り）` : ""}`);
+  }).join("") + items.filter((r) => !isGrouped(r)).map((r) => recipeItemHtml(r)).join("");
 }
 function hasOrigins(items) {
   return items.some((r) => isBeanSorted(r) && (r.bean || r.country || r.shop));
@@ -5307,22 +5335,212 @@ function sortPickerHtml() {
     <select id="recipeSortSelect">${optionsHtml(Object.entries(RECIPE_SORT_LABEL), settings.recipeSort)}</select></p>`;
 }
 function sortNoteText(items, folderId, group) {
-  if (!hasOrigins(items)) return "レシピ名を押すとタイマー画面へ進みます。";
+  if (!hasOrigins(items)) return items.some(isGrouped)
+    ? "名前を押すと、レシピの一覧が開きます。" : "レシピ名を押すとタイマー画面へ進みます。";
   const mode = sortIn(folderId);
   if (mode !== "bean" && !group)
     return `${ORIGIN_LABEL[mode]}を押すと、豆が並びます。書かれていないレシピは「${ORIGIN_LABEL[mode]}が未記入」に入ります。${mode === "country" ? "いくつかの国の豆を混ぜたものは「ブレンド」です。" : ""}`;
-  return "豆の名前を押すと、前回使った淹れ方でタイマー画面が開きます。ほかの淹れ方は、その画面の「淹れ方を選ぶ」で選べます。";
+  return "豆の名前を押すと、レシピの一覧が開きます。";
 }
-// On the timer screen, before the start only: the other recipes of this
-// bean, and trying it with one thing changed.
+// On the timer screen, before the start only: brewing it slightly
+// changed. The other recipes of the bean are on the bean's own screen.
 function variantAreaHtml() {
   if (!brew || brew.starting || brew.status !== "idle") return "";
   const r = brew.baseRecipe || brew.recipe;
   if (categoryOf(r) !== "coffee") return "";
+  return `<p><button type="button" data-act="tweak" data-id="${r.id}">少し変えて淹れる</button></p>` +
+    (r.trial || isGrouped(r) ? "" : trialListHtml(r));
+}
+
+/* ---------- 豆の画面（レシピの一覧） ---------- */
+// 2.1 (kaito's design): folder, then bean / ground coffee / drip bag,
+// then its recipes, then the timer. The same steps even with one recipe.
+function anchorOf(r) {
+  const same = recipes.filter((x) => isGrouped(x) && beanKeyOf(x) === beanKeyOf(r));
+  return same.find((x) => recipeFolderId(x) === recipeFolderId(r)) || same[0] || null;
+}
+function beanViewOf(r) {
+  return { kind: "bean", recipeId: r.id, returnTo: placeViewOf(r) };
+}
+// Where the timer screen of r goes back to.
+function leaveViewOf(r) {
+  const anchor = isGrouped(r) ? anchorOf(r) : null;
+  if (anchor) return beanViewOf(anchor);
+  const source = r.trial ? recipes.find((x) => x.id === r.sourceId) : r;
+  if (!source) return { kind: "collection" };
+  return source.sampleKey ? { kind: "list" } : placeViewOf(source);
+}
+function renderBean() {
+  const r = recipes.find((x) => x.id === view.recipeId);
+  if (!isGrouped(r)) { view = { kind: "collection" }; renderCollection(); return; }
   const list = variantsOf(r);
-  return `${list.length > 1 ? `<p class="filter-picker"><label for="variantSelect">淹れ方を選ぶ（${list.length}通り）</label>
-      <select id="variantSelect">${optionsHtml(list.map((x) => [x.id, variantText(x)]), r.id)}</select></p>` : ""}
-    <p><button type="button" data-act="tweak" data-id="${r.id}">1つだけ変えて試す</button></p>`;
+  const known = ["country", "shop"].map((key) => [key, (list.find((x) => x[key]) || {})[key]]).filter(([, v]) => v);
+  app.innerHTML = `
+    <h1 tabindex="-1">${esc(beanNameOf(r))}</h1>
+    ${noticeHtml()}
+    ${known.length ? `<p>${known.map(([key, v]) => `${ORIGIN_LABEL[key]}: ${esc(v)}`).join("。")}。</p>` : ""}
+    <h2>レシピ一覧</h2>
+    <p>${list.length}件のレシピがあります。押すと、タイマー画面が開きます。${list.length > 1 ? "最近使ったものから並んでいます。" : ""}</p>
+    ${list.map((x) => `
+    <p class="recipe-heading"><button type="button" class="primary recipe-choice" data-act="brew" data-id="${x.id}"><span class="recipe-name">${esc(variantText(x))}</span></button></p>`).join("")}
+    ${trialListHtml(r)}
+    <h2>レシピを追加</h2>
+    <p>この豆のレシピや、ほかの豆で使ったレシピを元にして作れます。</p>
+    <p><button type="button" data-act="addToBean" data-id="${r.id}">新しいレシピを追加</button></p>`;
+}
+
+/* ---------- 少し変えて淹れた記録 ---------- */
+// A cup brewed with something changed is not a recipe: only its record is
+// kept (if the reader saves one), together with what was brewed, so the
+// recipe list does not grow. Kept as {id: {recipe, list}}; the ids are
+// negative, so they never meet a recipe's. The reader can turn one into
+// a recipe at any time; its records then move to that recipe.
+const TRIALS_KEY = "coffee-recipe-timer-bean-trials-v1";
+function loadTrials() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(TRIALS_KEY) || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    Object.keys(parsed).forEach((k) => {
+      const e = parsed[k];
+      if (!(Number(k) < 0) || !e || !e.recipe || !Array.isArray(e.recipe.steps) || !Array.isArray(e.list)) delete parsed[k];
+    });
+    return parsed;
+  } catch (e) { return {}; }
+}
+function saveTrials(all) {
+  try { localStorage.setItem(TRIALS_KEY, JSON.stringify(all)); } catch (e) {}
+}
+function trialsFor(r) {
+  return Object.values(loadTrials()).filter((e) => e.list.length && beanKeyOf(e.recipe) === beanKeyOf(r))
+    .sort((a, b) => (Date.parse(b.list[b.list.length - 1].at) || 0) - (Date.parse(a.list[a.list.length - 1].at) || 0));
+}
+function trialText(e) {
+  const rec = normalizeRecord(e.list[e.list.length - 1]);
+  return [e.recipe.variant, rec && rec.total != null ? `${fmtNum(rec.total)}点` : "", rec ? recordDateText(rec) : "",
+    e.list.length > 1 ? `${e.list.length}回` : ""].filter(Boolean).join("、");
+}
+function trialListHtml(r) {
+  const saved = loadSavedBrew();
+  const waiting = saved && saved.trial && beanKeyOf(saved.trial) === beanKeyOf(r);
+  const list = trialsFor(r);
+  const shown = view.trialsOpen ? list : list.slice(0, 5);
+  return (waiting ? `
+    <p><button type="button" data-act="resumeTrial">途中のタイマーに戻る（${esc(saved.trial.variant)}）</button></p>` : "") +
+    (list.length ? `
+    <h2 id="trialsHeading" tabindex="-1">少し変えて淹れた記録</h2>
+    <p>${list.length}件あります。新しい順です。押すと、同じ内容でもう一度淹れられます。レシピとして保存することもできます。</p>
+    ${shown.map((e) => choiceButtonHtml("openTrial", `data-id="${e.recipe.id}"`, trialText(e))).join("")}
+    ${list.length > 5 ? `<p><button type="button" data-act="trialsToggle">${view.trialsOpen ? "最新の5件だけ表示する" : `残りの${list.length - 5}件も表示する`}</button></p>` : ""}` : "");
+}
+// A recipe, a recorded trial, or the trial open on the timer screen.
+function brewableById(id) {
+  const r = recipes.find((x) => x.id === id);
+  if (r) return r;
+  if (brew && brew.baseRecipe && brew.baseRecipe.id === id) return brew.baseRecipe;
+  const e = loadTrials()[String(id)];
+  return e ? e.recipe : null;
+}
+function sameContent(a, b) {
+  const shape = (r) => JSON.stringify([r.beanGrams ?? null, r.waterTempC ?? null, r.totalWaterGrams ?? null, r.grindNote || "", r.drainSeconds ?? null,
+    r.steps.map((s) => [s.atSeconds, s.pourGrams ?? null, s.pourEndSeconds ?? null, s.instruction || ""])]);
+  return shape(a) === shape(b);
+}
+// The same change brewed again joins the earlier records of it.
+function makeTrial(r, sourceId) {
+  const before = trialsFor(r).find((e) => sameContent(e.recipe, r));
+  if (before) return before.recipe;
+  return Object.assign(withCumulative(Object.assign({}, r)), { id: -Date.now(), trial: true, sourceId });
+}
+// Saves r (a trial, or a changed recipe not brewed yet) as a recipe of
+// its bean. Returns { recipe } or { error }.
+function saveAsRecipe(r) {
+  const anchor = anchorOf(r);
+  const list = anchor ? variantsOf(anchor) : [];
+  const dup = list.find((x) => sameContent(x, r));
+  if (dup) return { error: `同じ内容のレシピ「${dup.variant || recipeDisplayName(dup)}」が、もうあります。` };
+  const base = r.variant || "新しいレシピ";
+  let variant = base;
+  for (let n = 2; list.some((x) => x.variant === variant); n += 1) variant = `${cleanLabel(base, 90)}（${n}）`;
+  const copy = withCumulative(Object.assign({}, r, {
+    id: nextId(recipes), trial: undefined, sourceId: undefined,
+    sampleKey: undefined, ownerKey: undefined, teaKey: undefined, catalogKey: undefined,
+    folderId: anchor ? recipeFolderId(anchor) : recipeFolderId(r),
+    variant, name: cleanLabel(`${beanNameOf(r)}、${variant}`, 100),
+    steps: r.steps.map((s) => Object.assign({}, s)),
+  }));
+  // The visitor's own recipes of this bean without a bean name get it, so
+  // they stay together even if one is renamed later.
+  recipes = recipes.map((x) => (isBeanSorted(x) && !x.bean && beanKeyOf(x) === beanKeyOf(copy)
+    ? Object.assign({}, x, { bean: copy.bean, variant: x.variant || "元のレシピ" }) : x));
+  recipes.push(copy);
+  saveRecipes();
+  const trials = loadTrials();
+  const entry = r.id < 0 ? trials[String(r.id)] : null;
+  if (entry) {
+    const records = loadRecords();
+    const hist = loadHistoryAll();
+    records[String(copy.id)] = entry.list[entry.list.length - 1];
+    hist[String(copy.id)] = entry.list;
+    try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) {}
+    saveHistoryAll(hist);
+    delete trials[String(r.id)];
+    saveTrials(trials);
+  }
+  return { recipe: copy };
+}
+// The trial on the timer screen becomes a recipe; the timer, its state
+// and anything typed in the record form stay as they are.
+function keepTrialAsRecipe() {
+  const made = saveAsRecipe(brew.baseRecipe);
+  if (made.error) return made;
+  brew.baseRecipe = made.recipe;
+  brew.recipe = scaledRecipe(made.recipe, brew.scaleFactor || 1);
+  markBrewed(made.recipe.id, brew.status === "idle" ? null : Date.now());
+  view.recipeId = made.recipe.id;
+  const h1 = app.querySelector("h1");
+  if (h1) h1.textContent = recipeDisplayName(made.recipe);
+  brew._sectionsStatus = null;
+  renderBrewButtons();
+  if (brew.status !== "idle") persistBrew();
+  return made;
+}
+
+/* ---------- レシピを追加（元にするレシピを選ぶ） ---------- */
+// The pattern of pours: when, and what share of the water each time.
+function pourShape(r) {
+  const total = r.steps.reduce((sum, s) => sum + (s.pourGrams || 0), 0) || 1;
+  let sum = 0;
+  return r.steps.map((s) => { sum += s.pourGrams || 0; return `${s.atSeconds}:${Math.round(sum / total * 50)}`; }).join(" ");
+}
+// How a recipe is named when another bean borrows it.
+function methodLabel(r) {
+  const parts = String(r.variant || "").split("、").filter((p) => p && p !== "元のレシピ");
+  if (parts.some((p) => !Object.values(TWEAK_PREFIX).some((pre) => p.startsWith(pre)))) return parts.join("、");
+  return [r.bean || isDripBag(r) ? `${beanNameOf(r)}の淹れ方` : recipeDisplayName(r), ...parts].join("、");
+}
+// Recipes of other beans, last used first; those that pour in the same
+// way are listed once. Drip bags only if they have been used.
+function borrowable(r) {
+  const last = loadLastBrewed();
+  const seen = new Set(variantsOf(r).map(pourShape));
+  return orderedRecipes(recipes.filter((x) => categoryOf(x) === "coffee" && x.steps.length &&
+    beanKeyOf(x) !== beanKeyOf(r) && (!isDripBag(x) || usedAt(x, last))))
+    .map((x) => [usedAt(x, last), x]).sort((a, b) => b[0] - a[0]).map(([, x]) => x)
+    .filter((x) => { const shape = pourShape(x); if (seen.has(shape)) return false; seen.add(shape); return true; });
+}
+function renderAddRecipe() {
+  const r = recipes.find((x) => x.id === view.recipeId);
+  if (!isGrouped(r)) { view = { kind: "collection" }; renderCollection(); return; }
+  app.innerHTML = `
+    <h1 tabindex="-1">レシピを追加</h1>
+    ${noticeHtml()}
+    <p>「${esc(beanNameOf(r))}」にレシピを追加します。元にするレシピを選ぶと、次の画面で挽き目やお湯の量などを変えられます。元のレシピは変わりません。</p>
+    <p><label for="addBase">元にするレシピ</label>
+    <select id="addBase">${optionsHtml([
+      ...variantsOf(r).map((x) => [x.id, `この豆の「${variantText(x)}」`]),
+      ...borrowable(r).map((x) => [x.id, `${methodLabel(x)}、${x.steps.length}回の手順`]),
+      ["blank", "白紙から作る"]], variantsOf(r)[0].id)}</select></p>
+    <p><button type="button" class="primary" data-act="addNext" data-id="${r.id}">次へ</button></p>`;
 }
 
 /* ---------- 豆・国・購入店の入力 ---------- */
@@ -5388,9 +5606,8 @@ function originPickerChanged(select) {
   if (status && filled.length) status.textContent = `${filled.map((key) => ORIGIN_LABEL[key]).join("と")}も、前と同じものを選びました。`;
 }
 
-/* ---------- 1つだけ変えて試す ---------- */
-// One thing changed, everything else the same, saved as another recipe of
-// the same bean: the list keeps one button, and the original stays.
+/* ---------- 少し変えて淹れる ---------- */
+// Any of these can be changed, everything else stays the same.
 function tweakFields(r) {
   const second = r.steps[1];
   const has = (v) => v != null;
@@ -5419,17 +5636,18 @@ function tweakedRecipe(r, key, input) {
     const click = text.match(/^(\d+)番?$/);
     const mill = click && String(r.grindNote || "").normalize("NFKC").match(/([^()\s、]*?)\d+番/);
     change.grindNote = click ? `${mill ? mill[1] : ""}${click[1]}番` : text;
-    shown = click ? `${click[1]}番` : text;
-    if (change.grindNote === r.grindNote || (click && new RegExp(`(^|\\D)${click[1]}番`).test(r.grindNote || ""))) return { error: "今と同じ挽き目です。" };
+    const number = text.match(/(\d+)番/);
+    shown = click ? `${click[1]}番` : number ? `${number[1]}番` : text;
+    if (change.grindNote === r.grindNote || (click && new RegExp(`(^|\\D)${click[1]}番`).test(r.grindNote || ""))) return { same: true, error: "今と同じ挽き目です。" };
   } else if (key === "bloom" || key === "drain") {
     const sec = parseTimeToken(text.replace(/\s/g, ""));
     if (!sec) return { error: "時間が読めませんでした。「45」や「1分10秒」の形で入れてください。" };
     if (key === "drain") {
-      if (sec === r.drainSeconds) return { error: "今と同じ時刻です。" };
+      if (sec === r.drainSeconds) return { same: true, error: "今と同じ時刻です。" };
       change.drainSeconds = sec;
     } else {
       const delta = sec - r.steps[1].atSeconds;
-      if (!delta) return { error: "今と同じ長さです。" };
+      if (!delta) return { same: true, error: "今と同じ長さです。" };
       if (r.steps[0].pourEndSeconds != null && r.steps[0].pourEndSeconds >= sec)
         return { error: "1回目を注ぎ終わる時刻より短くはできません。" };
       change.steps = r.steps.map((s, i) => (i === 0 ? s : Object.assign({}, s, {
@@ -5440,7 +5658,7 @@ function tweakedRecipe(r, key, input) {
   } else {
     if (!isFinite(num) || num <= 0) return { error: "数字で入れてください。" };
     const field = { temp: "waterTempC", bean: "beanGrams", water: "totalWaterGrams" }[key];
-    if (num === r[field]) return { error: "今と同じ値です。" };
+    if (num === r[field]) return { same: true, error: "今と同じ値です。" };
     if (key === "water") change.steps = scaledRecipe(r, num / r.totalWaterGrams).steps;
     change[field] = num;
     shown = `${fmtNum(num)}${key === "temp" ? "度" : "グラム"}`;
@@ -5448,65 +5666,129 @@ function tweakedRecipe(r, key, input) {
   const label = `${TWEAK_PREFIX[key]}${shown}`;
   const kept = String(r.variant || "").split("、").filter((part) => part && part !== "元のレシピ" && !part.startsWith(TWEAK_PREFIX[key]));
   const variant = cleanLabel([...kept, label].join("、"), 100);
-  const bean = r.bean || cleanLabel(r.name, 50);
-  const was = tweakFields(r).find((f) => f.key === key);
+  const bean = beanNameOf(r);
   const recipe = Object.assign({}, r, change, {
     sampleKey: undefined, ownerKey: undefined, teaKey: undefined, catalogKey: undefined,
     folderId: recipeFolderId(r), bean, variant,
     name: cleanLabel(`${bean}、${variant}`, 100),
-    // An owner memo is about that one cup (its score too): not copied.
-    memo: `「${r.variant && r.variant !== "元のレシピ" ? r.variant : r.name}」の${was.label}を、${was.now}から${shown}に変えた淹れ方です。` +
-      (r.memo && !isBuiltInRecipe(r) ? `\n${r.memo}` : ""),
   });
   const errors = validateRecipeDraft(recipe);
   return errors.length ? { error: errors.join(" ") } : { recipe, label };
 }
+// The value a field starts with, in the form it is typed in.
+function tweakValue(r, key) {
+  const n = (v) => (v == null ? "" : fmtNum(v));
+  return { grind: r.grindNote || "", temp: n(r.waterTempC), bean: n(r.beanGrams), water: n(r.totalWaterGrams),
+    bloom: r.steps[1] ? speechDuration(r.steps[1].atSeconds) : "",
+    drain: r.drainSeconds != null ? speechDuration(r.drainSeconds) : "" }[key];
+}
+// The recipe the changes start from: as it is, or taken over to another
+// bean (view.beanId), with that bean's name, country, shop and folder.
+function tweakBase() {
+  const source = brewableById(view.recipeId);
+  if (!source) return null;
+  const to = view.beanId != null ? recipes.find((x) => x.id === view.beanId) : null;
+  const borrowed = !!to && beanKeyOf(to) !== beanKeyOf(source);
+  const target = borrowed ? to : source;
+  const origin = originOf(borrowed ? variantsOf(to).find((x) => x.country) || to : source);
+  const label = borrowed ? methodLabel(source) : source.variant || "元のレシピ";
+  const base = Object.assign({}, source, origin, {
+    bean: beanNameOf(target), shop: target.shop || "", variant: cleanLabel(label, 100),
+    folderId: recipeFolderId(target), trial: undefined, sourceId: undefined,
+    sampleKey: undefined, ownerKey: undefined, teaKey: undefined, catalogKey: undefined,
+  });
+  base.name = cleanLabel(`${base.bean}、${base.variant}`, 100);
+  return { source, base, borrowed };
+}
+// values: {key: typed text}. An empty or untouched field stays as it is.
+function applyTweaks(from, values, keepRatio) {
+  const { source, base, borrowed } = from;
+  let cur = base;
+  const changed = [];
+  const change = (key, value) => {
+    const f = tweakFields(cur).find((x) => x.key === key);
+    if (!f) return "";
+    const made = tweakedRecipe(cur, key, value);
+    if (made.same) return "";
+    if (made.error) return `${f.label}: ${made.error}`;
+    changed.push(`${f.label}を${f.now}から${tweakFields(made.recipe).find((x) => x.key === key).now}に`);
+    cur = made.recipe;
+    return "";
+  };
+  for (const key of ["grind", "temp", "bean", "water", "bloom", "drain"]) {
+    const value = String(values[key] ?? "").trim();
+    if (!value || value === tweakValue(base, key)) continue;
+    const error = change(key, value);
+    if (error) return { error };
+    const waterTyped = String(values.water ?? "").trim();
+    if (key === "bean" && keepRatio && base.beanGrams && base.totalWaterGrams &&
+        (!waterTyped || waterTyped === tweakValue(base, "water"))) {
+      const also = change("water", String(Math.round(base.totalWaterGrams * cur.beanGrams / base.beanGrams)));
+      if (also) return { error: also };
+    }
+  }
+  // A built-in memo is about that one cup (its score too): not copied.
+  const memo = `「${source.variant && source.variant !== "元のレシピ" ? source.variant : recipeDisplayName(source)}」を元にした淹れ方です。` +
+    (changed.length ? `${changed.join("、")}変えました。` : "");
+  const recipe = Object.assign({}, cur, {
+    memo: memo + (source.memo && !isBuiltInRecipe(source) && !source.trial ? `\n${source.memo}` : "") });
+  return { recipe, changed: changed.length > 0 || borrowed };
+}
 function renderTweak() {
-  const r = recipes.find((x) => x.id === view.recipeId);
-  if (!r) { view = { kind: "collection" }; renderCollection(); return; }
-  const fields = tweakFields(r);
-  const tip = tweakSuggestion(r, view.concern);
-  const first = (tip && fields.find((f) => f.key === tip.key)) || fields[0];
+  const from = tweakBase();
+  if (!from) { view = { kind: "collection" }; renderCollection(); return; }
+  const { source, base, borrowed } = from;
+  const fields = tweakFields(base);
+  const tip = tweakSuggestion(source, view.concern);
+  const adding = view.beanId != null;
+  const unit = { temp: "（度）", bean: "（グラム）", water: "（合計のグラム）" };
+  const note = { grind: "番号だけでも入れられます。", bloom: "2回目からの時刻は、同じ秒数だけずれます。",
+    water: "1回ごとの注ぐ量は、同じ割合で変わります。", drain: "「2分30秒」の形か、秒の数字で入れます。" };
+  const brewButton = `<button type="submit" class="${adding ? "" : "primary"}">この内容で淹れる</button>`;
+  const saveButton = `<button type="button" id="tweakSave" class="${adding ? "primary" : ""}">${adding ? "レシピとして保存する" : "淹れずに、レシピとして保存する"}</button>`;
   app.innerHTML = `
-    <h1 tabindex="-1">1つだけ変えて試す</h1>
+    <h1 tabindex="-1">${adding ? "レシピを追加" : "少し変えて淹れる"}</h1>
     ${noticeHtml()}
-    <p>元のレシピは「${esc(recipeDisplayName(r))}」です。変えたいところを1つ選び、新しい値を入れて保存します。ほかは同じままで、元のレシピも残ります。</p>
+    <p>${borrowed ? `「${esc(methodLabel(source))}」を、「${esc(base.bean)}」で使います。` : `元のレシピは「${esc(recipeDisplayName(source))}」です。`}変えたいところだけ直してください。いくつ変えてもかまいません。元のレシピは変わりません。</p>
     ${tip ? `<p>前回「${esc(concernLabel(view.concern))}」と記録しました。${esc(tip.text)}</p>` : ""}
     <form id="tweakForm">
-      <p><label for="tweakKey">変えるところ</label>
-      <select id="tweakKey">${optionsHtml(fields.map((f) => [f.key, `${f.label}（今は${f.now}）`]), first.key)}</select></p>
-      <p><label for="tweakValue">新しい値</label><input id="tweakValue" type="text" maxlength="50" autocomplete="off" aria-describedby="tweakHint"></p>
-      <p id="tweakHint">${esc(first.hint)}</p>
+      ${fields.map((x) => `<p><label for="tw-${x.key}">${x.label}${unit[x.key] || ""}</label>
+      <input id="tw-${x.key}" type="text" maxlength="100" autocomplete="off" value="${esc(tweakValue(base, x.key))}"${note[x.key] ? ` aria-describedby="tw-${x.key}-note"` : ""}></p>
+      ${note[x.key] ? `<p id="tw-${x.key}-note" class="setting-note">※${note[x.key]}</p>` : ""}${x.key === "bean" && fields.some((y) => y.key === "water") ? `
+      <p><label><input type="checkbox" id="twRatio" ${borrowed ? "checked" : ""}> 豆の量を変えたら、お湯も同じ割合で変える</label></p>` : ""}`).join("")}
       <div class="row">
-        <button type="submit" class="primary">保存して開く</button>
-        <button type="button" data-act="back">保存せずに戻る</button>
+        ${adding ? saveButton + brewButton : brewButton + saveButton}
       </div>
+      <p>「この内容で淹れる」では、まだ何も保存しません。淹れ終わったあとに、記録に残すか、レシピとして保存するかを選べます。</p>
     </form>`;
-  const keyOf = () => document.getElementById("tweakKey").value;
-  document.getElementById("tweakKey").addEventListener("change", () => {
-    document.getElementById("tweakHint").textContent = fields.find((f) => f.key === keyOf()).hint;
-  });
+  const read = () => {
+    const ratio = document.getElementById("twRatio");
+    return applyTweaks(from, Object.fromEntries(fields.map((x) => [x.key, document.getElementById(`tw-${x.key}`).value])), !!ratio && ratio.checked);
+  };
   document.getElementById("tweakForm").addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const made = tweakedRecipe(r, keyOf(), document.getElementById("tweakValue").value);
+    const made = read();
     if (made.error) { showNotice(made.error); return; }
-    if (variantsOf(r).some((x) => x.variant === made.recipe.variant)) {
-      showNotice(`「${made.recipe.variant}」の淹れ方は、もうあります。前の画面の「淹れ方を選ぶ」で選べます。`);
-      return;
-    }
-    const copy = withCumulative(Object.assign(made.recipe, { id: nextId(recipes) }));
-    // The visitor's own recipe without a bean name joins the new one.
-    if (!r.bean && isBeanSorted(r))
-      recipes = recipes.map((x) => (x.id === r.id ? Object.assign({}, x, { bean: copy.bean, variant: x.variant || "元のレシピ" }) : x));
-    recipes.push(copy);
-    saveRecipes();
-    notice = `「${copy.variant}」を保存しました。元の淹れ方は「淹れ方を選ぶ」で選べます。`;
-    if (!variantsOf(copy).some((x) => x.id === r.id)) notice = `「${copy.name}」を、自分のレシピとして保存しました。`;
-    brew = newBrew(copy);
-    view = { kind: "brew", recipeId: copy.id };
+    notice = "";
+    // Nothing changed: simply that recipe (or that earlier trial) again.
+    const r = made.changed ? makeTrial(made.recipe, source.trial ? source.sourceId : source.id) : source;
+    brew = newBrew(r);
+    view = { kind: "brew", recipeId: r.id };
     render(true);
   });
-}// The folder a recipe actually belongs to. Samples never belong to a
+  document.getElementById("tweakSave").addEventListener("click", () => {
+    const made = read();
+    if (made.error) { showNotice(made.error); return; }
+    if (!made.changed && !source.trial) { showNotice("まだ何も変えていません。変えたいところを直してから、保存してください。"); return; }
+    const saved = saveAsRecipe(made.recipe);
+    if (saved.error) { showNotice(saved.error); return; }
+    brew = null;
+    notice = `「${saved.recipe.variant}」を、レシピとして保存しました。`;
+    view = beanViewOf(saved.recipe);
+    render(true);
+  });
+}
+// The folder a recipe actually belongs to. Samples never belong to a
 // folder, and a folderId pointing at a deleted folder means フォルダなし.
 function recipeFolderId(r) {
   if (!r || r.sampleKey) return null;
@@ -6388,7 +6670,11 @@ function saveRecipes() {
   try { localStorage.setItem(RECIPES_KEY, JSON.stringify(recipes)); } catch (e) {}
 }
 function nextId(items) {
-  return items.reduce((m, x) => Math.max(m, x.id || 0), 0) + 1;
+  // A new recipe never takes the number of a deleted one that still has
+  // records, or it would show them as its own.
+  let used = [];
+  try { if (items === recipes) used = [...Object.keys(loadHistoryAll()), ...Object.keys(loadRecords())].map(Number).filter(Number.isFinite); } catch (e) {}
+  return Math.max(0, ...used, ...items.map((x) => x.id || 0)) + 1;
 }
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
@@ -6437,6 +6723,8 @@ function render(focusHeading) {
   else if (view.kind === "collection") renderCollection();
   else if (view.kind === "folder") renderFolder();
   else if (view.kind === "unfiled") renderUnfiled();
+  else if (view.kind === "bean") renderBean();
+  else if (view.kind === "addRecipe") renderAddRecipe();
   else if (view.kind === "tweak") renderTweak();
   else if (view.kind === "folderForm") renderFolderForm();
   else if (view.kind === "settings") renderSettings();
@@ -6503,9 +6791,9 @@ function topNavHtml() {
   if (view.kind === "brew" && brew) {
     const active = brew.starting || brew.status === "running" || brew.status === "paused";
     buttons.push(`<button type="button" data-act="home">${active ? "タイマーをやめてホームへ戻る" : "ホームへ戻る"}</button>`);
-    const folderId = recipeFolderId(brew.recipe);
-    if (folderId != null || !brew.recipe.sampleKey)
-      buttons.push(`<button type="button" data-act="leaveBrew">${active ? "やめて" : ""}「${esc(listPlaceName(placeViewOf(brew.recipe)))}」へ戻る</button>`);
+    const place = leaveViewOf(brew.recipe);
+    if (place.kind !== "list")
+      buttons.push(`<button type="button" data-act="leaveBrew">${active ? "やめて" : ""}「${esc(listPlaceName(place))}」へ戻る</button>`);
   } else {
     const unsaved = UNSAVED_FORM_KINDS.has(view.kind);
     buttons.push(`<button type="button" data-act="home">${unsaved ? "保存せずにホームへ戻る" : "ホームへ戻る"}</button>`);
@@ -6639,7 +6927,7 @@ function backLabel() {
   const target = view && view.returnTo;
   const kind = target ? target.kind : "list";
   if (kind === "collection") return "みんなのレシピ集へ戻る";
-  if (kind === "folder" || kind === "unfiled") return `「${esc(listPlaceName(target))}」へ戻る`;
+  if (kind === "folder" || kind === "unfiled" || kind === "bean") return `「${esc(listPlaceName(target))}」へ戻る`;
   if (kind === "brew") return "レシピの画面へ戻る";
   if (kind === "settings") return "設定へ戻る";
   if (kind === "titles") return "わたしの称号へ戻る";
@@ -6652,6 +6940,9 @@ function backLabel() {
 // visitor's own recipes. While the timer is running or paused the
 // operations wait, so a brew in progress is never disturbed.
 function recipeOperationsHtml(r) {
+  if (r.trial) return brew && brew.status === "idle" && !brew.starting ? `<h2>その他の操作</h2>
+    <p>この淹れ方は、まだレシピとして保存していません。</p>
+    <p><button type="button" data-act="keepTrial">淹れずに、レシピとして保存する</button></p>` : "";
   if (brew && (brew.starting || brew.status === "running" || brew.status === "paused")) {
     return `<h2>その他の操作</h2>
     <p>タイマーが動いている間は、編集・複製・書き出し・削除はできません。終わってから、またはやめてからどうぞ。</p>`;
@@ -6781,7 +7072,7 @@ function renderList() {
       <button type="button" data-act="titles">わたしの称号</button>
     </div>
     <p>レシピ名を押すとタイマー画面が開きます。編集・複製・書き出し・削除は、その画面の下の「その他の操作」にあります。</p>
-    <p>「みんなのレシピ集」では、同じ豆のレシピは1つのボタンにまとまります。豆ごと、国ごと、購入店ごとの並べ方も選べます。</p>`;
+    <p>「みんなのレシピ集」では、豆を選ぶと、その豆のレシピが並びます。豆ごと、国ごと、購入店ごとの並べ方も選べます。</p>`;
 }
 // みんなのレシピ集: only the folders, one button each, so it stays short
 // however many people and recipes there are (2.0, kaito's request; the
@@ -8839,8 +9130,8 @@ function renderQuiz() {
 // The version shown in 使い方 and used for the GitHub release tag
 // (v1.3 …). 1.0 was the Muse version; 1.1 the move to GitHub Pages.
 // Raise it with each published change and add a line to CHANGELOG.md.
-const APP_VERSION = "2.0.2";
-const APP_VERSION_DATE = "2026年12月23日";
+const APP_VERSION = "2.1";
+const APP_VERSION_DATE = "2026年12月27日";
 // 使い方: short, and only what happens with the settings left as they are.
 // A different setting is one line: 「…たいとき: 設定の…」. No ※ notes, and
 // each paragraph belongs to the heading right above it. Old versions are
@@ -8859,7 +9150,7 @@ function renderHowto() {
       <li>トップの「サンプルレシピ1」を押します。</li>
       <li>スケールにサーバーを載せ、その上にドリッパーを載せます。フィルターを入れ、お湯をかけて温めます。サーバーにたまったお湯は捨てます。</li>
       <li>粉を入れて平らにし、スケールの表示を0にします。</li>
-      <li>「開始」を押します。「最初の指示は35グラム。」「準備してください。」と聞こえたら、ケトルを構えます。</li>
+      <li>「開始」を押します。「最初の指示は35グラム。」「準備してください。」と聞こえたら、ケトルを構えます。約5秒後に始まります。早く準備できたときは「今すぐ始める」を押します。</li>
       <li>「ピロリーン」という音と「35グラム注いで。」の声が合図です。スケールの表示が35グラムになるまでお湯を注ぎます。続けて聞こえる案内のとおり、ドリッパーを回して混ぜ、次の声を待ちます。</li>
       <li>「次、40グラム。」は予告なので、まだ注ぎません。5秒後に「40グラム注いで。合計75グラム。」と聞こえたら、表示が合計の75グラムになるまで注ぎ足します。これを最後の230グラムまで繰り返します。</li>
       <li>「落ち切りです。」は、ドリッパーを外す合図です。お湯が少し残っていても外します。長く待つと、雑味が出やすくなります。最後に風鈴の音が鳴れば完成です。</li>
@@ -8888,14 +9179,15 @@ function renderHowto() {
 
     <h2>レシピを選ぶ</h2>
     <p>トップの「みんなのレシピ集」を押し、フォルダを選びます。コーヒーは、豆の名前と国が並びます。</p>
-    <p>「4通り」と付いた豆には、淹れ方が4つあります。押すと、前回使った淹れ方が開きます。ほかの淹れ方は、タイマー画面の「淹れ方を選ぶ」で選べます。</p>
+    <p>豆、粉、ドリップバッグの名前を押すと、その中のレシピが並びます。使いたいレシピを押すと、タイマー画面が開きます。「4通り」と付いた豆には、レシピが4つあります。</p>
     <p>国や買ったお店から探したいときは、設定の「コーヒーの並べ方」で「国ごと」か「購入店ごと」を選ぶと、先に国やお店が並びます。</p>
     <p>お店で買ったドリップバッグは、トップの「市販のドリップバッグのレシピ集」から選べます。</p>
 
     <h2>レシピを作る</h2>
     <ul>
       <li>新しく作る: トップの「新しいレシピ」を押し、量と時刻を入れて保存します。</li>
-      <li>1つだけ変える: タイマー画面の「1つだけ変えて試す」を押し、挽き目（粉の粗さ）やお湯の温度などを1つ変えます。元のレシピは残り、同じ豆の淹れ方が1つ増えます。</li>
+      <li>同じ豆に追加する: 豆の画面の「新しいレシピを追加」を押し、元にするレシピを選びます。ほかの豆で使ったレシピも選べます。</li>
+      <li>少し変えて淹れる: タイマー画面の「少し変えて淹れる」を押し、挽き目（粉の粗さ）やお湯の温度などを変えます。淹れ終わったら、「記録を残す」「レシピとして保存する」「記録を残して、レシピにも保存する」から選べます。何も残さないときは、そのままホームへ戻ります。</li>
       <li>自由に直す: 最初から入っているレシピは、「複製する」でコピーを作ると直せます。</li>
       <li>人に渡す: 「書き出す」を押し、「コピーする」で文章をコピーして、メッセージなどで送ります。受け取った人は、トップの「テキストから読み込む」に貼り付けます。</li>
       <li>みんなに公開する: 「書き出す」の画面から公開できます。公開したレシピは、だれでも見られます。やめたいときは「みんなが公開したレシピ」で取り下げます。</li>
@@ -8904,7 +9196,7 @@ function renderHowto() {
 
     <h2>感想を残す</h2>
     <p>淹れ終わると、点数や感想を残せます。書きたいところだけで大丈夫です。次に同じレシピを開くと、前回の記録が読めます。</p>
-    <p>コーヒーでは、気になったことを1つ選んで保存すると、次に変えるとよいところを教えます。「このヒントで次の淹れ方を作る」が出たら、そのまま次のレシピを作れます。</p>
+    <p>コーヒーでは、気になったことを1つ選んで保存すると、次に変えるとよいところを教えます。「このヒントで少し変えて淹れる」が出たら、そのまま次の一杯に進めます。</p>
 
     <h2>設定を変える</h2>
     <p>トップの「設定」で変えられます。選ぶと、すぐに保存されます。</p>
@@ -8913,6 +9205,7 @@ function renderHowto() {
       <li>声を変えたいとき: 「読み上げの声」で、女性と男性、合わせて4種類の声から選びます。</li>
       <li>VoiceOverで指示を聞きたいとき: 「指示を読むのは」で「VoiceOver」を選びます。アプリの声は止まり、音だけが鳴ります。画面を消すと、指示は読まれません。</li>
       <li>10秒ごとの音を消したいとき: 「10秒ごとの合図」で「なし」を選びます。</li>
+      <li>注ぎ始めるまでの時間を変えたいとき: 「注ぎ始めるまでの待ち時間」で、3秒から30秒の間で選びます。最初は5秒です。</li>
       <li>5秒前の予告を消したいとき: 「5秒前予告」をオフにします。</li>
       <li>待つ間に話を聞きたいとき: 「コメントモード」で、楽しい一言か解説を選びます。</li>
       <li>文字を大きくしたいとき: 「文字サイズ」で「大きい」か「特大」を選びます。</li>
@@ -8950,7 +9243,7 @@ function renderHowto() {
     </ul>
 
     <h2>バージョン</h2>
-    <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。「制作者のおすすめ器具」のミルとドリッパーの説明と、ドトールの商品の説明を直しました。初めて使うときの指示の言い方は、「詳しく」にしました。</p>
+    <p>いまのバージョンは${APP_VERSION}です（${APP_VERSION_DATE}）。注ぎ始めるまでの待ち時間を、設定で3秒から30秒の間で選べるようにしました。最初は5秒です。待たずに始められる「今すぐ始める」ボタンも足しました。レシピは、豆を選んでから、その中の一覧で選ぶ形にしました。少し変えて淹れた一杯は、記録だけ残すことも、レシピとして保存することもできます。</p>
     <p><a href="https://github.com/oden1026/oden1026.github.io/releases" target="_blank" rel="noopener">これまでの変更を見る（GitHub、新しいタブで開く）</a></p>
     <p><button type="button" data-act="back">${backLabel()}</button></p>`;
 }
@@ -9417,7 +9710,7 @@ function renderGear() {
       <li>スケールで、豆とお湯を毎回同じ量にします。</li>
       <li>クリック数を、レシピの挽き目に「コマンダンテ30番」のように書きます。</li>
       <li>飲んだら点数と、いちばん気になったことを記録します。</li>
-      <li>「このヒントで次の淹れ方を作る」か「1つだけ変えて試す」で、次の一杯を作ります。同じ豆の中に並ぶので、点数で比べられます。</li>
+      <li>「このヒントで少し変えて淹れる」か「少し変えて淹れる」で、次の一杯を淹れます。記録は同じ豆の中に並ぶので、点数で比べられます。</li>
     </ol>
     <p>器具の説明は、2026年12月23日に、メーカーと日本点字図書館のページで確かめた内容です。</p>
     <div class="row">
@@ -10982,7 +11275,7 @@ const BACKUP_HEADER = "コーヒーレシピタイマー バックアップ";
 const BEFORE_RESTORE_KEY = "coffee-recipe-timer-before-restore-v1";
 function backupText() {
   const data = { app: "coffee-recipe-timer-backup", v: 1, at: new Date().toISOString(),
-    recipes, folders, records: loadRecords(), history: loadHistoryAll(), stats: loadBrewStats(), settings,
+    recipes, folders, records: loadRecords(), history: loadHistoryAll(), trials: loadTrials(), stats: loadBrewStats(), settings,
     publicPosts: loadPublicPosts() };
   return `${BACKUP_HEADER}（${recordDateText({ at: data.at })}作成）\n` +
     "このテキストを、そのまま「バックアップから戻す」に貼り付けると読み込めます。\n" + JSON.stringify(data);
@@ -11030,7 +11323,7 @@ function cleanBackupRecipe(r) {
 }
 function restoreBackup(data, withSettings) {
   const snapshot = {};
-  [RECIPES_KEY, FOLDERS_KEY, RECORDS_KEY, HISTORY_KEY, BREW_STATS_KEY, SETTINGS_KEY, PUBLIC_POSTS_KEY].forEach((k) => { snapshot[k] = localStorage.getItem(k); });
+  [RECIPES_KEY, FOLDERS_KEY, RECORDS_KEY, HISTORY_KEY, TRIALS_KEY, BREW_STATS_KEY, SETTINGS_KEY, PUBLIC_POSTS_KEY].forEach((k) => { snapshot[k] = localStorage.getItem(k); });
   try { localStorage.setItem(BEFORE_RESTORE_KEY, JSON.stringify({ at: new Date().toISOString(), data: snapshot })); } catch (e) {}
   const result = { added: 0, kept: 0, skipped: 0, recAdded: 0, recNewer: 0, recKept: 0, folders: 0 };
   const folderMap = new Map();
@@ -11098,6 +11391,23 @@ function restoreBackup(data, withSettings) {
     hist[key] = list;
   });
   saveHistoryAll(hist);
+  // Changed cups: joined by their number, record by record.
+  const inTrials = data.trials && typeof data.trials === "object" ? data.trials : {};
+  const trials = loadTrials();
+  Object.keys(inTrials).forEach((k) => {
+    const e = inTrials[k];
+    const r = Number(k) < 0 && e && Array.isArray(e.list) ? cleanBackupRecipe(e.recipe) : null;
+    if (!r) return;
+    const mine = trials[k] || { list: [], recipe: Object.assign(withCumulative(r), { id: Number(k), trial: true,
+      sourceId: idMap.has(e.recipe.sourceId) ? idMap.get(e.recipe.sourceId) : null,
+      folderId: folderMap.has(e.recipe.folderId) ? folderMap.get(e.recipe.folderId) : null }) };
+    const idOf = (x) => `${x && x.sid || ""}|${x && x.at}`;
+    const seen = new Set(mine.list.map(idOf));
+    e.list.forEach((x) => { if (normalizeRecord(x) && !seen.has(idOf(x))) { mine.list.push(x); histAdded += 1; } });
+    mine.list.sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
+    if (mine.list.length) trials[k] = mine;
+  });
+  saveTrials(trials);
   result.histAdded = histAdded;
   // Brew count: the larger count wins; brewing days are joined.
   if (data.stats && typeof data.stats === "object") {
@@ -11218,6 +11528,12 @@ function renderSettings() {
         <button type="button" data-act="tryDrain" aria-label="落ち切りの音「ぴろぴろりーん」を試聴">落ち切り</button>
         ${vibrationSupported() ? `<button type="button" data-act="tryVibration" aria-label="振動を試す（注ぐ合図の長い振動）">振動</button>` : ""}
       </div>
+      <p class="setting-label"><label for="startWait">注ぎ始めるまでの待ち時間</label></p>
+      <p>
+      <select id="startWait" name="startWait">
+        ${optionsHtml(START_WAIT_CHOICES.map((n) => [n, `${n}秒`]), s.startWait)}
+      </select></p>
+      <p class="setting-note">※初期値は${START_WAIT_DEFAULT}秒です。「開始」を押したあと、最初の指示の声が終わってから、開始の合図（ピロリーン）が鳴るまでの時間です。${START_WAIT_CHIME_FROM}秒以上にすると、合図の3秒前に短い音「ピロン」が鳴ります。待っている間に「今すぐ始める」を押すと、すぐに始まります。</p>
       <p class="setting-label"><label for="startSound">始まりの音</label></p>
       <p class="picker-row">
       <select id="startSound" name="startSound">
@@ -11387,6 +11703,7 @@ function renderSettings() {
       textSize: fd.get("textSize"),
       invert: fd.get("invert") === "on",
       costume: fd.get("costume"),
+      startWait: startWaitValue(Number(fd.get("startWait"))),
       recipeSort: RECIPE_SORT_LABEL[fd.get("recipeSort")] ? fd.get("recipeSort") : "bean",
       commentMode: fd.get("commentMode"),
       commentFrequency: fd.get("commentFrequency"),
@@ -11541,6 +11858,17 @@ function renderForm() {
     if (editing) recipes = recipes.map((x) => (x.id === recipe.id ? recipe : x));
     else recipes.push(recipe);
     saveRecipes();
+    // The bean was renamed and nothing is left under the old name: the
+    // records of its changed cups follow it.
+    if (editing && isGrouped(editing) && isGrouped(recipe) && beanKeyOf(editing) !== beanKeyOf(recipe) &&
+        !recipes.some((x) => isGrouped(x) && beanKeyOf(x) === beanKeyOf(editing))) {
+      const trials = loadTrials();
+      Object.values(trials).filter((e) => beanKeyOf(e.recipe) === beanKeyOf(editing)).forEach((e) => {
+        Object.assign(e.recipe, originOf(recipe), { bean: beanNameOf(recipe) });
+        e.recipe.name = cleanLabel(`${e.recipe.bean}、${e.recipe.variant}`, 100);
+      });
+      saveTrials(trials);
+    }
     if (recipeFilter !== "all" && recipeFilter !== recipe.category) recipeFilter = recipe.category;
     const savedFolder = folderById(recipe.folderId);
     notice = savedFolder
@@ -11552,7 +11880,7 @@ function renderForm() {
       brew = newBrew(recipe);
       view = { kind: "brew", recipeId: recipe.id };
     } else {
-      view = placeViewOf(recipe);
+      view = leaveViewOf(recipe);
     }
     render(true);
   });
@@ -11769,7 +12097,7 @@ function renderPickerForm() {
       ${digitPickerHtml("pkTotal", totalName, "グラム", [1000, 100, 10, 1], false, null)}
       <p><label for="pkNote">${noteLabel(category)}（任意）</label><input id="pkNote" name="grindNote" type="text"></p>
       <p><label for="pkMemo">メモ（任意）</label><textarea id="pkMemo" name="memo" rows="4"></textarea></p>
-      ${category === "coffee" ? originFieldsHtml("pkOrigin", null, false) : ""}
+      ${category === "coffee" ? originFieldsHtml("pkOrigin", view.origin || null, false) : ""}
       <h2>手順</h2>
       <p>時刻ごとに指示を読み上げます。${spec.drink ? "注ぐ量を全部0にすると、注がない手順になります。その場合は指示文を入れてください。" : "指示文を入れてください。"}</p>
       <div id="pickerStepRows"></div>
@@ -11911,7 +12239,7 @@ function submitPickerForm(category) {
     view = { kind: "pickerShare", recipeId: recipe.id, folderName, sendState: "sending" };
     sendPickerShare(recipe, folderName);
   } else {
-    view = placeViewOf(recipe);
+    view = leaveViewOf(recipe);
   }
   render(true);
 }
@@ -12517,7 +12845,7 @@ function nextStepInfo(now) {
 }
 function statusText() {
   if (!brew) return "";
-  if (brew.starting) return "まもなく開始します。開始の合図（ピロリーン）で注ぎ始めます。";
+  if (brew.starting) return "まもなく開始します。開始の合図（ピロリーン）で注ぎ始めます。待たずに始めるときは「今すぐ始める」を押してください。";
   if (brew.status === "idle") return "開始前です。準備ができたら「開始」を押してください。";
   if (brew.status === "paused") return "一時停止中です。";
   if (brew.status === "finished") return "完了しました。";
@@ -12652,7 +12980,7 @@ function adjustHint(recipe, concern) {
   return "";
 }
 // The same advice as adjustHint(), as the one thing to change on the
-// 1つだけ変えて試す screen. Null = nothing on that screen would help.
+// 少し変えて淹れる screen. Null = nothing on that screen would help.
 // The value itself is left to the reader; only the direction is given.
 function tweakSuggestion(recipe, concern) {
   if (!adjustHint(recipe, concern)) return null;
@@ -12676,7 +13004,7 @@ function tweakSuggestion(recipe, concern) {
 }
 function suggestionButtonHtml(recipe, concern) {
   return tweakSuggestion(recipe, concern)
-    ? `<p><button type="button" data-act="tweak" data-id="${recipe.id}" data-concern="${concern}">このヒントで次の淹れ方を作る</button></p>` : "";
+    ? `<p><button type="button" data-act="tweak" data-id="${recipe.id}" data-concern="${concern}">このヒントで少し変えて淹れる</button></p>` : "";
 }
 function normalizeRecord(record) {
   if (!record || typeof record !== "object") return null;
@@ -12703,6 +13031,10 @@ function loadRecords() {
   } catch (e) { return {}; }
 }
 function recordFor(recipeId) {
+  if (recipeId < 0) {
+    const e = loadTrials()[String(recipeId)];
+    return e ? normalizeRecord(e.list[e.list.length - 1]) : null;
+  }
   return normalizeRecord(loadRecords()[String(recipeId)]);
 }
 function saveRecord(recipeId, scores, note, stamps, concern, sid, cond) {
@@ -12711,6 +13043,14 @@ function saveRecord(recipeId, scores, note, stamps, concern, sid, cond) {
   TASTE_ITEMS.forEach((item) => { record[item.key] = validScore(scores[item.key], 5); });
   if (sid) record.sid = sid;
   if (cond) record.cond = cond;
+  if (recipeId < 0) {
+    const trials = loadTrials();
+    const e = trials[String(recipeId)] || (trials[String(recipeId)] = { recipe: brew.baseRecipe, list: [] });
+    const at = record.sid ? e.list.findIndex((x) => x && x.sid === record.sid) : -1;
+    if (at >= 0) e.list[at] = record; else e.list.push(record);
+    saveTrials(trials);
+    return normalizeRecord(record);
+  }
   addHistoryEntry(recipeId, record);
   records[String(recipeId)] = record;
   try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) {}
@@ -13185,7 +13525,7 @@ function saveHistoryAll(all) {
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(all)); } catch (e) {}
 }
 function historyFor(recipeId) {
-  const raw = loadHistoryAll()[String(recipeId)];
+  const raw = recipeId < 0 ? (loadTrials()[String(recipeId)] || {}).list : loadHistoryAll()[String(recipeId)];
   let list = Array.isArray(raw) ? raw : [];
   if (!list.length) {
     const latest = loadRecords()[String(recipeId)];
@@ -13444,9 +13784,14 @@ ${historySectionHtml(r)}
       Array.from({ length: max }, (_, i) => max - i)
         .map((n) => `<option value="${n}" ${current === n ? "selected" : ""}>${n}点</option>`).join("");
     html += titleFinishHtml(brew.titleInfo);
+    if (r.trial || brew.keptText) html += `<section aria-label="レシピとして保存">
+<h2 id="keepHeading" tabindex="-1">レシピとして保存</h2>
+${brew.keptText ? `<p id="keptText" tabindex="-1">${esc(brew.keptText)}</p>` : `<p>「${esc(r.variant)}」で淹れました。${brew.recordSaved ? "レシピにすると、残した記録もレシピに移ります。" : "記録を書かずに、レシピだけ保存できます。"}${brew.scaleFactor && brew.scaleFactor !== 1 ? "保存するのは、換算する前の分量です。" : ""}</p>
+<p><button type="button" data-act="keepTrial">レシピとして保存する</button></p>`}
+</section>`;
     html += `<section aria-label="記録と共有">
 <h2 id="recordHeading" tabindex="-1">記録を残す</h2>
-${brew.recordSaved ? `<p>記録を保存しました。次回このレシピを開いたときに表示されます。</p>
+${brew.recordSaved ? `<p>記録を保存しました。${r.trial ? "豆の画面の「少し変えて淹れた記録」に並びます。" : "次回このレシピを開いたときに表示されます。"}</p>
 ${totalChangeText(historyFor(r.id)) ? `<p>${esc(totalChangeText(historyFor(r.id)))}</p>` : ""}
 ${adjustHint(r, record && record.concern) ? `<p>次回の調整ヒント: ${esc(adjustHint(r, record.concern))}</p>
 ${brew.status === "finished" ? suggestionButtonHtml(r, record.concern) : ""}` : ""}` : ""}
@@ -13481,11 +13826,12 @@ ${ADJUST_CONCERNS.map((c) => `<option value="${c.key}" ${formConcern === c.key ?
 </select></p>
 <p>※選んで保存すると、次回の調整ヒントが出ます。次にこのレシピを開いたときも「前回の記録」で読めます。</p>` : ""}
 <div class="row">
-<button type="button" class="primary" data-act="saveRecord">記録を保存する</button>
+<button type="button" class="primary" data-act="saveRecord">記録を残す</button>
+${r.trial ? `<button type="button" data-act="saveRecord" data-keep="1">記録を残して、レシピにも保存する</button>` : ""}
 </div>
 <h3>共有カード</h3>
 <p>レシピ名・豆量・湯温・総量・手順と、味の総評・香り・甘み・酸味・苦み・コクの評価・テイストメモ・感想を、1枚のテキストにしました。コピーしてSNSなどに貼れます。</p>
-<p>※共有カードには保存した記録の評価とテイストメモ、感想が入ります。入力を変えたら、先に「記録を保存する」を押してください。</p>
+<p>※共有カードには保存した記録の評価とテイストメモ、感想が入ります。入力を変えたら、先に「記録を残す」を押してください。</p>
 <p><label for="shareCardText">共有カードのテキスト</label>
 <textarea id="shareCardText" rows="14" readonly>${esc(shareCardText(r))}</textarea></p>
 <div class="row">
@@ -13660,7 +14006,7 @@ function renderBrewButtons() {
   let html = "";
   if (brew.status === "idle" || brew.status === "finished") {
     const againLabel = isDrinkCategory(categoryOf(brew.recipe)) ? "もう一度淹れる" : "もう一度作る";
-    html += `<button type="button" class="primary" data-act="start" ${brew.starting ? "disabled" : ""}>${brew.status === "finished" ? againLabel : "開始"}</button>`;
+    html += `<button type="button" class="primary" data-act="${brew.starting ? "startNow" : "start"}">${brew.starting ? "今すぐ始める" : brew.status === "finished" ? againLabel : "開始"}</button>`;
   }
   if (brew.status === "running") html += `<button type="button" class="primary" data-act="pause">一時停止</button>`;
   if (brew.status === "paused") html += `<button type="button" class="primary" data-act="resume">再開</button>`;
@@ -13672,7 +14018,20 @@ const checklistTitle = isDrinkCategory(categoryOf(brew.recipe)) ? "抽出前チ�
 html += `<button type="button" data-act="checklistToggle" aria-expanded="${brew.checklistOpen}">${brew.checklistOpen? `${checklistTitle}を閉じる`: `${checklistTitle}を開く`}</button>`;
   // The way back (やめてホームへ / フォルダへ戻る) is in the top
   // navigation row only, not repeated here.
-  wrap.innerHTML = html;
+  // The first button (開始 → 今すぐ始める → 一時停止) changes its name in
+  // place when it has the focus, so the focus is never lost.
+  const first = wrap.firstElementChild;
+  if (first && first === document.activeElement) {
+    const fresh = document.createElement("div");
+    fresh.innerHTML = html;
+    const next = fresh.firstElementChild;
+    first.dataset.act = next.dataset.act;
+    first.className = next.className;
+    if (first.textContent !== next.textContent) first.textContent = next.textContent;
+    while (first.nextSibling) first.nextSibling.remove();
+    next.remove();
+    while (fresh.firstChild) wrap.appendChild(fresh.firstChild);
+  } else wrap.innerHTML = html;
 }
 function refreshBrewTexts() {
   if (!brew || view.kind !== "brew") return;
@@ -13688,7 +14047,7 @@ function persistBrew(options) {
   if (!brew) return;
   if (brew.status !== "running" && brew.status !== "paused") { clearSavedBrew(); return; }
   saveBrewState({
-    recipeId: brew.recipe.id, status: brew.status, baseSeconds: brew.base,
+    recipeId: brew.recipe.id, trial: brew.recipe.trial ? brew.baseRecipe : undefined, status: brew.status, baseSeconds: brew.base,
     segmentStartEpoch: brew.status === "running" ? brew.segmentStart : null,
     firedIds: [...brew.fired], preIds: [...brew.pre],
     firedPourEndIds: [...brew.pourEndFired], drainFired: brew.drainFired,
@@ -14506,7 +14865,7 @@ function startKeepAlive() {
         // The brew may have paused / finished / been replaced while
         // the request was in flight; only keep the lock if this
         // exact brew is still running.
-        if (brew === thisBrew && brew.status === "running") {
+        if (brew === thisBrew && (brew.status === "running" || brew.starting)) {
           brew.wakeSentinel = sentinel;
           sentinel.addEventListener("release", () => {
             if (brew === thisBrew && brew.wakeSentinel === sentinel)
@@ -14803,8 +15162,7 @@ function resetBrewState() {
   const scaleFactor = brew.scaleFactor || 1;
   const scaleLabel = brew.scaleLabel || "元の分量";
   const recordDraft = captureRecordDraft();
-  if (brew.startTimeout) clearTimeout(brew.startTimeout);
-  if (brew.introTimeout) clearTimeout(brew.introTimeout);
+  clearStartWait(brew);
   stopTicking();
   cancelScheduled();
   stopSpeech();
@@ -14825,18 +15183,52 @@ function resetBrewState() {
   // again when this brew finishes, instead of vanishing.
   brew.recordDraft = recordDraft;
 }
-// Quiet seconds between the end of the first announcement and the start
-// note, the same in both wordings: time to find the scale, kettle and
-// dripper by hand (1.4.16, kaito's request; it was 0.5).
-const START_GAP_SEC = 2.5;
+// Seconds between the end of the first announcement and the start note:
+// time to find the scale, kettle and dripper by hand. The reader picks
+// it in the settings (settings.startWait; see START_WAIT_CHOICES).
 // Said (device voice; there is no recorded clip) and shown in that gap.
 const START_READY_TEXT = "準備してください。";
 const START_READY_DELAY_SEC = 0.3;
 // At slow speech rates the gap grows so the line still fits before the note.
 function startGapSec() {
   return autoSpeechOn()
-    ? Math.max(START_GAP_SEC, START_READY_DELAY_SEC + voiceSecondsFor(START_READY_TEXT) + 0.3)
-    : START_GAP_SEC;
+    ? Math.max(settings.startWait, START_READY_DELAY_SEC + voiceSecondsFor(START_READY_TEXT) + 0.3)
+    : settings.startWait;
+}
+// Everything waiting to happen before the start note of this brew.
+function clearStartWait(b) {
+  if (!b) return;
+  if (b.startTimeout) { clearTimeout(b.startTimeout); b.startTimeout = null; }
+  if (b.introTimeout) { clearTimeout(b.introTimeout); b.introTimeout = null; }
+  if (b.startTones) cancelScheduledTones(b.startTones);
+  b.startPlan = null;
+}
+// Lays the start note (and, for a long wait, the short chime 3 seconds
+// before it) on the audio clock, so they come on time even if another
+// app is in front, where JavaScript timers run late.
+function planStart(b, waitSec, onStart) {
+  if (b.startTimeout) clearTimeout(b.startTimeout);
+  if (!b.startTones) b.startTones = [];
+  cancelScheduledTones(b.startTones);
+  const ctx = ensureAudio();
+  const running = !!ctx && ctx.state === "running";
+  if (running) {
+    if (settings.startWait >= START_WAIT_CHIME_FROM && warningChimeOn() && waitSec > 3.2)
+      scheduleWarningChime(ctx, waitSec - 3, b.startTones);
+    for (const tone of pourEndTones())
+      scheduleTone(ctx, tone.freq, waitSec + tone.offsetSec, tone.durSec, tone.volume, b.startTones, tone.type);
+  }
+  b.startPlan = { wall: Date.now() + waitSec * 1000, audio: running ? ctx.currentTime + waitSec : null };
+  b.startTimeout = setTimeout(onStart, waitSec * 1000);
+}
+// 今すぐ始める: skip the rest of the wait. A second tap right after
+// 開始 (the button is in the same place) does not count.
+function startNow() {
+  if (!brew || !brew.starting || !brew.beginRun || Date.now() - brew.startPressedAt < 1000) return;
+  const begin = brew.beginRun;
+  clearStartWait(brew);
+  stopSpeech();
+  begin();
 }
 function startBrew() {
   if (!brew || brew.starting || brew.status === "running" ||
@@ -14846,7 +15238,14 @@ function startBrew() {
   unlockTrackElement();
   prepareTrack();
   brew.starting = true;
-  markBrewed(brew.recipe.id, Date.now());
+  brew.startPressedAt = Date.now();
+  // Keeps the page and its sound alive through the wait as well, so
+  // moving to a scale app before the start note does not hold it up.
+  startKeepAlive();
+  // A changed cup counts as a use of the recipe it came from, unless
+  // that one belongs to another bean.
+  const source = brew.recipe.trial ? recipes.find((x) => x.id === brew.recipe.sourceId) : brew.recipe;
+  if (source && beanKeyOf(source) === beanKeyOf(brew.recipe)) markBrewed(source.id, Date.now());
   renderBrewButtons();
   refreshBrewTexts();
   playStartSound(settings.startSound);
@@ -14866,7 +15265,7 @@ function startBrew() {
   const introDur = introText && autoSpeechOn() ? measuredVoiceSecondsFor(introText) : 0;
   // The start note comes startGapSec() after the line ends,
   // and never sooner than 3 seconds after 開始.
-  const waitMs = Math.max(3, introAt + introDur + startGapSec()) * 1000;
+  const waitSec = Math.max(3, introAt + introDur + startGapSec());
   const startedAt = Date.now();
   // Decode the recorded voice now (it is usually ready long before the
   // line is said), so the start note can follow the line's measured
@@ -14898,12 +15297,10 @@ function startBrew() {
       // Re-time the start note on the line's real length, now that the
       // recording has had time to load.
       if (autoSpeechOn()) {
-        const want = Math.max(3, introAt + measuredVoiceSecondsFor(introText) + startGapSec()) * 1000;
-        const left = want - (Date.now() - startedAt);
-        if (Math.abs(want - waitMs) > 150 && brew.startTimeout) {
-          clearTimeout(brew.startTimeout);
-          brew.startTimeout = setTimeout(beginRun, Math.max(0, left));
-        }
+        const want = Math.max(3, introAt + measuredVoiceSecondsFor(introText) + startGapSec());
+        const left = want - (Date.now() - startedAt) / 1000;
+        if (Math.abs(want - waitSec) > 0.15 && brew.startTimeout)
+          planStart(brew, Math.max(0, left), beginRun);
       }
     }, introAt * 1000);
   }
@@ -14912,7 +15309,20 @@ function startBrew() {
     // sound, this timer belongs to a brew that no longer exists;
     // it must not start whatever brew replaced it.
     if (brew !== thisBrew || !brew.starting) return;
-    playStartNote();
+    // The note already sounded on the audio clock: time 0 is that moment,
+    // even if this timer ran late. Otherwise sound it now and start now.
+    const plan = brew.startPlan;
+    const sounded = !!(plan && plan.audio != null && audioCtx &&
+      audioCtx.state === "running" && audioCtx.currentTime >= plan.audio - 0.05);
+    const zeroAt = sounded ? Math.min(Date.now(), Date.now() - (audioCtx.currentTime - plan.audio) * 1000) : Date.now();
+    if (!sounded) {
+      if (brew.startTones) cancelScheduledTones(brew.startTones);
+      playStartNote();
+    }
+    if (brew.introTimeout) { clearTimeout(brew.introTimeout); brew.introTimeout = null; }
+    brew.startTimeout = null;
+    brew.startPlan = null;
+    brew.beginRun = null;
     if (brew.eventMessage === START_READY_TEXT) brew.eventMessage = "";
     brew.starting = false;
     brew.lastTickMark = 0;
@@ -14920,7 +15330,7 @@ function startBrew() {
     brew.recordSid = null;
     brew.status = "running";
     brew.base = 0;
-    brew.segmentStart = Date.now();
+    brew.segmentStart = zeroAt;
     brew.slots = buildCommentSlots(brew.recipe, settings);
     startKeepAlive();
     scheduleAllSounds();
@@ -14929,7 +15339,8 @@ function startBrew() {
     persistBrew();
     refreshBrewTexts();
   };
-  brew.startTimeout = setTimeout(beginRun, waitMs);
+  brew.beginRun = beginRun;
+  planStart(brew, waitSec, beginRun);
 }
 function pauseBrew() {
   if (!brew || brew.status !== "running") return;
@@ -14975,7 +15386,7 @@ app.addEventListener("click", (ev) => {
   const act = btn.dataset.act;
   const id = btn.dataset.id ? Number(btn.dataset.id) : null;
   const BREW_ACTS = ["scaleFactor", "scaleBean", "prep", "start", "pause",
-    "resume", "restart", "repeat", "where", "checklistToggle",
+    "startNow", "resume", "restart", "repeat", "where", "checklistToggle",
     "checklistItem", "checklistSpeak", "checklistClose", "speakRecord",
     "saveRecord", "leaveBrew"];
   if (!brew && BREW_ACTS.includes(act)) return;
@@ -14990,6 +15401,8 @@ app.addEventListener("click", (ev) => {
     ? { kind: "folder", folderId: view.folderId, group: view.group }
     : view.kind === "unfiled"
     ? { kind: "unfiled", group: view.group }
+    : view.kind === "bean" || view.kind === "addRecipe"
+      ? { kind: view.kind, recipeId: view.recipeId, returnTo: view.returnTo }
     : view.kind === "brew"
       ? { kind: "brew", recipeId: view.recipeId }
       : { kind: "list" };
@@ -15229,13 +15642,55 @@ app.addEventListener("click", (ev) => {
     case "openFolder": notice = ""; view = { kind: "folder", folderId: id }; render(true); break;
     case "openGroup": notice = ""; view = Object.assign({}, view, { group: btn.dataset.group }); render(true); break;
     case "openBean": {
-      const list = variantsOf(recipes.find((x) => x.id === id));
-      if (!list.length) break;
-      const r = firstVariant(list);
+      const r = recipes.find((x) => x.id === id);
+      if (!isGrouped(r)) break;
+      notice = ""; view = { kind: "bean", recipeId: id, returnTo }; render(true);
+      break;
+    }
+    case "openTrial": {
+      const e = loadTrials()[String(id)];
+      if (!e) break;
+      notice = ""; brew = newBrew(e.recipe); view = { kind: "brew", recipeId: id }; render(true);
+      break;
+    }
+    case "resumeTrial": {
+      const saved = loadSavedBrew();
+      if (!saved || !saved.trial) { render(); break; }
+      notice = ""; brew = newBrew(saved.trial); view = { kind: "brew", recipeId: saved.trial.id }; render(true);
+      break;
+    }
+    case "trialsToggle": {
+      view.trialsOpen = !view.trialsOpen;
+      render();
+      const heading = document.getElementById("trialsHeading");
+      if (heading) heading.focus();
+      break;
+    }
+    case "addToBean": notice = ""; view = { kind: "addRecipe", recipeId: id, returnTo }; render(true); break;
+    case "addNext": {
+      const anchor = recipes.find((x) => x.id === id);
+      const picked = document.getElementById("addBase").value;
+      if (!anchor) break;
       notice = "";
-      brew = newBrew(r);
-      view = { kind: "brew", recipeId: r.id };
+      view = picked === "blank"
+        ? { kind: "pickerForm", category: "coffee", folderId: recipeFolderId(anchor), returnTo, formLoaded: false,
+            origin: Object.assign(originOf(variantsOf(anchor).find((x) => x.country) || anchor), { bean: beanNameOf(anchor), shop: anchor.shop || "" }) }
+        : { kind: "tweak", recipeId: Number(picked), beanId: id, concern: "", returnTo };
       render(true);
+      break;
+    }
+    case "keepTrial": {
+      if (!brew || !brew.recipe.trial || brew.starting) break;
+      const draft = captureRecordDraft();
+      const made = keepTrialAsRecipe();
+      if (made.error) { showNotice(made.error); break; }
+      const text = `「${made.recipe.variant}」を、レシピとして保存しました。`;
+      if (document.getElementById("recordTotal")) {
+        brew.recordDraft = draft;
+        brew.keptText = text;
+        updateRecordArea(true);
+        document.getElementById("keptText").focus();
+      } else showNotice(text);
       break;
     }
     case "tweak": {
@@ -15306,7 +15761,7 @@ app.addEventListener("click", (ev) => {
       notice = "";
       const target = view.returnTo || { kind: "list" };
       if (target.kind === "brew") {
-        const r = recipes.find((x) => x.id === target.recipeId);
+        const r = brewableById(target.recipeId);
         if (!r) { view = { kind: "list" }; render(true); break; }
         if (!brew || brew.recipe.id !== r.id ||
             brew.status === "idle" || brew.status === "finished") {
@@ -15369,6 +15824,8 @@ app.addEventListener("click", (ev) => {
       saveRecipes();
       confirmDeleteId = null;
       notice = `「${r.name}」を削除しました。`;
+      if (isGrouped(r) && !anchorOf(r) && trialsFor(r).length)
+        notice += "この豆の「少し変えて淹れた記録」は消していません。同じ名前の豆を作ると、また見られます。";
       if (publicPosts.length) {
         withdrawPublicPosts(publicPosts);
         notice += navigator.onLine === false
@@ -15377,7 +15834,7 @@ app.addEventListener("click", (ev) => {
       }
       // The recipe screen it was deleted from no longer exists:
       // return to its folder, or to the list.
-      view = folderId != null && folderById(folderId)
+      view = variantsOf(r).length ? beanViewOf(variantsOf(r)[0]) : folderId != null && folderById(folderId)
         ? placeViewOf(r)
         : unfiledRecipes().length ? { kind: "unfiled" } : { kind: "collection" };
       render(true);
@@ -15599,6 +16056,7 @@ app.addEventListener("click", (ev) => {
       break;
     }
     case "start": stopSoundPreview(true); startBrew(); break;
+    case "startNow": startNow(); break;
     case "soundPreview": startSoundPreview(); break;
     case "zukanPickNext": {
       zukanPickShift = (zukanPickShift + 1) % ZUKAN_PICKS.length;
@@ -15696,6 +16154,12 @@ app.addEventListener("click", (ev) => {
       const saved = saveRecord(brew.recipe.id, scores, note, stamps, concernEl ? concernEl.value : "", brew.recordSid, brewConditions());
       brew.recordSaved = true;
       brew.recordDraft = null;
+      let keepNote = "";
+      if (btn.dataset.keep && brew.recipe.trial) {
+        const made = keepTrialAsRecipe();
+        keepNote = made.error || `「${made.recipe.variant}」を、レシピとしても保存しました。`;
+        brew.keptText = keepNote;
+      }
       updateRecordArea(true);
       const heading = document.getElementById("recordHeading");
       if (heading) heading.focus();
@@ -15703,7 +16167,7 @@ app.addEventListener("click", (ev) => {
       speakManual("記録を保存しました。" +
         (phrases.length ? phrases.join("、") + "です。" : "評価は未記入です。") +
         (saved.stamps.length ? `テイストメモは、${saved.stamps.join("、")}です。` : "") +
-        "");
+        keepNote);
       break;
     }
     case "quizStart": {
@@ -15763,8 +16227,7 @@ app.addEventListener("click", (ev) => {
     }
     case "home": {
       if (view.kind === "brew" && brew) {
-        if (brew.startTimeout) clearTimeout(brew.startTimeout);
-        if (brew.introTimeout) clearTimeout(brew.introTimeout);
+        clearStartWait(brew);
         stopTicking(); cancelScheduled(); stopSpeech(); stopKeepAlive();
         if (brew.status === "running" || brew.status === "paused") persistBrew({ left: true });
         brew = null;
@@ -15775,17 +16238,15 @@ app.addEventListener("click", (ev) => {
       break;
     }
     case "leaveBrew": {
-      const place = brew ? placeViewOf(brew.recipe) : { kind: "collection" };
-      const wasSample = !!(brew && brew.recipe.sampleKey);
+      const place = brew ? leaveViewOf(brew.recipe) : { kind: "collection" };
       if (brew) {
-        if (brew.startTimeout) clearTimeout(brew.startTimeout);
-        if (brew.introTimeout) clearTimeout(brew.introTimeout);
+        clearStartWait(brew);
         stopTicking(); cancelScheduled(); stopSpeech(); stopKeepAlive();
         if (brew.status === "running" || brew.status === "paused") persistBrew({ left: true });
         brew = null;
       }
       notice = "";
-      view = wasSample ? { kind: "list" } : place;
+      view = place;
       render(true);
       break;
     }
@@ -15812,18 +16273,6 @@ app.addEventListener("change", (ev) => {
     render();
     const sortPicker = document.getElementById("recipeSortSelect");
     if (sortPicker) sortPicker.focus();
-    return;
-  }
-  if (ev.target && ev.target.id === "variantSelect") {
-    const r = recipes.find((x) => x.id === Number(ev.target.value));
-    if (!r || !brew || brew.starting || brew.status !== "idle") return;
-    stopTicking(); cancelScheduled(); stopSpeech(); stopKeepAlive();
-    notice = "";
-    brew = newBrew(r);
-    view = { kind: "brew", recipeId: r.id };
-    render();
-    const variantPicker = document.getElementById("variantSelect");
-    if (variantPicker) variantPicker.focus();
     return;
   }
   if (!ev.target || ev.target.id !== "recipeFilterSelect") return;
@@ -15884,7 +16333,7 @@ function recipeFromLink() {
 (() => {
   const saved = loadSavedBrew();
   if (!saved || saved.left) return;
-  const r = recipes.find((x) => x.id === saved.recipeId);
+  const r = saved.trial || recipes.find((x) => x.id === saved.recipeId);
   if (!r) return;
   brew = newBrew(r);
   view = { kind: "brew", recipeId: r.id };
